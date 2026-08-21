@@ -7,7 +7,7 @@ export interface User {
   id: number;
   email: string;
   full_name: string;
-  role: "Admin" | "Sales Owner";
+  role: "Admin" | "Sales Owner" | "admin" | "sales_owner" | "ADMIN" | "SALES_OWNER";
 }
 
 interface AuthContextType {
@@ -17,6 +17,7 @@ interface AuthContextType {
   login: (email: string, password: string) => Promise<void>;
   logout: () => void;
   isAdmin: boolean;
+  isSalesOwner: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,7 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     // Restore session from localStorage on initial render
-    const storedToken = localStorage.getItem("micraft_token");
+    const storedToken = localStorage.getItem("micraft_access_token") || localStorage.getItem("micraft_token");
     const storedUser = localStorage.getItem("micraft_user");
 
     if (storedToken && storedUser) {
@@ -49,6 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setToken(res.access_token);
       setUser(res.user);
       localStorage.setItem("micraft_token", res.access_token);
+      localStorage.setItem("micraft_access_token", res.access_token);
       localStorage.setItem("micraft_user", JSON.stringify(res.user));
     } finally {
       setIsLoading(false);
@@ -59,8 +61,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setToken(null);
     setUser(null);
     localStorage.removeItem("micraft_token");
+    localStorage.removeItem("micraft_access_token");
     localStorage.removeItem("micraft_user");
   };
+
+  const isAdmin = ["Admin", "admin", "ADMIN"].includes(user?.role ?? "");
+  const isSalesOwner = ["Sales Owner", "sales_owner", "SALES_OWNER"].includes(user?.role ?? "");
 
   return (
     <AuthContext.Provider
@@ -70,7 +76,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         login,
         logout,
-        isAdmin: user?.role === "Admin",
+        isAdmin,
+        isSalesOwner,
       }}
     >
       {children}

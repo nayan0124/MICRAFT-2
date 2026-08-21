@@ -11,7 +11,7 @@ interface ErrorStateProps {
 }
 
 export function ErrorState({ error, onRetry, type = "fetch" }: ErrorStateProps) {
-  const errorIcons = {
+  const errorIcons: Record<string, React.ReactNode> = {
     fetch: <AlertTriangle className="w-8 h-8 text-rose-500" />,
     validation: <ShieldAlert className="w-8 h-8 text-amber-500" />,
     server: <ServerCrash className="w-8 h-8 text-rose-500" />,

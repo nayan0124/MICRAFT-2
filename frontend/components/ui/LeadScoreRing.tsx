@@ -22,36 +22,42 @@ export function LeadScoreRing({ score, size = 60, strokeWidth = 4, className = "
   const offset = circumference - (score / 100) * circumference;
 
   const getColor = (value: number) => {
-    if (value >= 80) return "url(#scoreGradientGreen)";
-    if (value >= 60) return "url(#scoreGradientBlue)";
-    return "url(#scoreGradientOrange)";
+    if (value >= 80) return "url(#scoreGradientHigh)";
+    if (value >= 60) return "url(#scoreGradientMedium)";
+    return "url(#scoreGradientLow)";
   };
 
   return (
-    <div className={`relative inline-flex items-center justify-center ${className}`}>
-      <svg width={size} height={size} className="transform -rotate-90">
+    <motion.div
+      initial={{ scale: 0.85, opacity: 0 }}
+      animate={{ scale: 1, opacity: 1 }}
+      transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+      className={`relative inline-flex items-center justify-center shrink-0 ${className}`}
+    >
+      <svg width={size} height={size} className="transform -rotate-90 filter drop-shadow-[0_2px_8px_rgba(0,0,0,0.1)]">
         <defs>
-          <linearGradient id="scoreGradientGreen" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#88D20C" />
-            <stop offset="100%" stopColor="#10B981" />
+          <linearGradient id="scoreGradientHigh" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#FF7B72" />
+            <stop offset="100%" stopColor="#56D364" />
           </linearGradient>
-          <linearGradient id="scoreGradientBlue" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#00D9FF" />
-            <stop offset="100%" stopColor="#3B82F6" />
+          <linearGradient id="scoreGradientMedium" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#F0C07A" />
+            <stop offset="100%" stopColor="#C98A3A" />
           </linearGradient>
-          <linearGradient id="scoreGradientOrange" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#FF6B35" />
-            <stop offset="100%" stopColor="#F59E0B" />
+          <linearGradient id="scoreGradientLow" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#777b86" />
+            <stop offset="100%" stopColor="#17191c" />
           </linearGradient>
         </defs>
 
-        {/* Background circle */}
+        {/* Background track circle */}
         <circle
           cx={size / 2}
           cy={size / 2}
           r={radius}
           fill="none"
-          stroke="rgba(255, 255, 255, 0.1)"
+          stroke="currentColor"
+          className="text-[#ececec] dark:text-[#2d3036]"
           strokeWidth={strokeWidth}
         />
 
@@ -66,17 +72,17 @@ export function LeadScoreRing({ score, size = 60, strokeWidth = 4, className = "
           strokeDasharray={circumference}
           initial={{ strokeDashoffset: circumference }}
           animate={isVisible ? { strokeDashoffset: offset } : {}}
-          transition={{ duration: 1.2, ease: "easeOut" }}
+          transition={{ duration: 1.4, ease: [0.16, 1, 0.3, 1] }}
           strokeLinecap="round"
         />
       </svg>
 
       {/* Score text */}
-      <div className="absolute flex flex-col items-center justify-center text-center">
-        <span className="font-extrabold text-foreground leading-none" style={{ fontSize: size * 0.32 }}>
+      <div className="absolute flex flex-col items-center justify-center text-center font-sans">
+        <span className="font-medium text-[#17191c] dark:text-white leading-none" style={{ fontSize: size * 0.32 }}>
           {score}
         </span>
       </div>
-    </div>
+    </motion.div>
   );
 }

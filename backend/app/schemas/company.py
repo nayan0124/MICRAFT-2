@@ -17,19 +17,29 @@ class CompanyBase(BaseModel):
     employee_count_approx: Optional[int] = None
     source: Optional[str] = "Public Registry"
     source_url: Optional[str] = None
+    sales_owner: Optional[str] = None
+    sales_owner_id: Optional[int] = None
     raw_data: Optional[Dict[str, Any]] = None
 
 class CompanyCreate(CompanyBase):
     pass
 
 class CompanyUpdate(BaseModel):
+    name: Optional[str] = None
+    industry: Optional[str] = None
     product_opportunity: Optional[ProductOpportunity] = None
     opportunity_confidence: Optional[float] = None
+    sales_stage: Optional[str] = None
+    sales_owner: Optional[str] = None
+    sales_owner_id: Optional[int] = None
 
 class CompanyResponse(CompanyBase):
     id: int
     product_opportunity: ProductOpportunity
     opportunity_confidence: float
+    sales_stage: Optional[str] = "NEW_LEAD"
+    sales_owner: Optional[str] = None
+    sales_owner_id: Optional[int] = None
     created_at: datetime
     updated_at: datetime
 

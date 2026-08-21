@@ -21,25 +21,25 @@ const PRODUCT_CONFIG: Record<string, { label: string; emoji: string; color: stri
   MES: {
     label: "Manufacturing Execution System",
     emoji: "🏭",
-    color: "#88D20C",
-    bg: "bg-[#88D20C]/10",
-    border: "border-[#88D20C]/30",
+    color: "#8B5CF6",
+    bg: "bg-purple-500/15 dark:bg-purple-500/20",
+    border: "border-purple-500/30",
     desc: "Automates shop-floor operations and real-time production tracking.",
   },
   DMS: {
     label: "Document Management System",
     emoji: "📁",
-    color: "#00D9FF",
-    bg: "bg-[#00D9FF]/10",
-    border: "border-[#00D9FF]/30",
+    color: "#F59E0B",
+    bg: "bg-amber-500/15 dark:bg-amber-500/20",
+    border: "border-amber-500/35",
     desc: "Centralizes document workflows, compliance records, and audit trails.",
   },
   COURIER: {
     label: "Courier Management System",
     emoji: "🚚",
-    color: "#FBBF24",
-    bg: "bg-amber-500/10",
-    border: "border-amber-500/30",
+    color: "#10B981",
+    bg: "bg-emerald-500/15 dark:bg-emerald-500/20",
+    border: "border-emerald-500/30",
     desc: "Optimizes last-mile delivery, fleet routing, and shipment tracking.",
   },
 };
@@ -93,8 +93,8 @@ export function ProductRecommendationCard({
     >
       {/* Header */}
       <div className="flex items-center gap-2">
-        <Trophy className="w-4 h-4 text-[#88D20C]" />
-        <span className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">
+        <Trophy className="w-4 h-4 text-amber-400" />
+        <span className="text-xs font-extrabold text-[var(--foreground-secondary)] uppercase tracking-wider">
           AI Product Recommendation
         </span>
       </div>

@@ -104,9 +104,9 @@ export function ModalOverlay({
           <motion.div
             className="fixed inset-0"
             style={{
-              background: "rgba(15, 20, 32, 0.5)",
-              backdropFilter: "blur(8px)",
-              WebkitBackdropFilter: "blur(8px)",
+              background: "rgba(15, 20, 32, 0.6)",
+              backdropFilter: "blur(12px)",
+              WebkitBackdropFilter: "blur(12px)",
             }}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}

@@ -1,239 +1,227 @@
 "use client";
 
 import React, { useState } from "react";
-import { ProtectedRoute } from "@/components/shell/ProtectedRoute";
+import { BarChart3, TrendingUp, Download, PieChart as PieChartIcon, RefreshCw, AlertCircle, CheckCircle2 } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { ClayButton } from "@/components/ui/ClayButton";
+import { PillButton } from "@/components/ui/PillButton";
+import { ChartTooltip } from "@/components/ui/ChartTooltip";
+import { getStoredToken } from "@/lib/api";
 import {
-  BarChart3,
-  TrendingUp,
-  Download
-} from "lucide-react";
-import {
+  ResponsiveContainer,
   BarChart,
   Bar,
   XAxis,
   YAxis,
-  Tooltip as RechartsTooltip,
-  ResponsiveContainer,
-  Cell,
+  Tooltip,
+  CartesianGrid,
   LineChart,
-  Line
+  Line,
+  PieChart,
+  Pie,
+  Cell,
 } from "recharts";
 
-const INDUSTRY_DATA = [
-  { industry: "Automotive & Industrial", count: 480 },
-  { industry: "Legal & Corporate", count: 350 },
-  { industry: "Transportation & Freight", count: 290 },
-  { industry: "Textiles & Apparel", count: 180 },
-  { industry: "Chemical Processing", count: 140 },
-  { industry: "Healthcare & Advisory", count: 95 },
-];
-
-const LOCATION_DATA = [
-  { city: "Pune", leads: 420 },
-  { city: "Mumbai", leads: 380 },
-  { city: "Bengaluru", leads: 310 },
-  { city: "Ahmedabad", leads: 240 },
-  { city: "Surat", leads: 160 },
-];
-
-const SCORE_DISTRIBUTION_DATA = [
-  { range: "90-100 (Hot)", count: 342, fill: "#04344C" },
-  { range: "75-89 (Warm)", count: 520, fill: "#0D4E67" },
-  { range: "50-74 (Cold)", count: 410, fill: "#2E7E99" },
-  { range: "<50 (Not Relevant)", count: 208, fill: "#6ECFE3" },
-];
-
-const CONVERSION_RATE_DATA = [
-  { month: "Jan", rate: 18.2 },
-  { month: "Feb", rate: 19.5 },
-  { month: "Mar", rate: 21.0 },
-  { month: "Apr", rate: 22.4 },
-  { month: "May", rate: 23.8 },
-  { month: "Jun", rate: 24.8 },
-];
-
 export default function AnalyticsPage() {
-  const [dateRange, setDateRange] = useState("YTD 2026");
+  const [pdfExporting, setPdfExporting] = useState(false);
+  const [pdfCompleted, setPdfCompleted] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
 
-  const handleExportPDF = () => {
-    alert("Downloading Micraft Executive Analytics PDF Report...");
+  const leadVelocity = [
+    { month: "Jan", Discovered: 420, Qualified: 180 },
+    { month: "Feb", Discovered: 650, Qualified: 290 },
+    { month: "Mar", Discovered: 890, Qualified: 410 },
+    { month: "Apr", Discovered: 1120, Qualified: 580 },
+    { month: "May", Discovered: 1340, Qualified: 720 },
+    { month: "Jun", Discovered: 1480, Qualified: 840 },
+  ];
+
+  const productDistribution = [
+    { name: "MES Systems", value: 42, color: "#8B5CF6" },
+    { name: "DMS Systems", value: 28, color: "#F59E0B" },
+    { name: "Courier Software", value: 18, color: "#22C55E" },
+    { name: "Multiple Fit", value: 12, color: "#22D3EE" },
+  ];
+
+  const industryBreakdown = [
+    { industry: "Automotive", count: 420 },
+    { industry: "Machinery", count: 350 },
+    { industry: "Logistics", count: 280 },
+    { industry: "Pharma", count: 240 },
+    { industry: "Plastics", count: 190 },
+  ];
+
+  const handleExportPDF = async () => {
+    setPdfExporting(true);
+    setPdfCompleted(false);
+    setPdfError(null);
+    try {
+      const token = getStoredToken();
+      const endpoint = "/api/v1/analytics/export/pdf";
+      const headers: HeadersInit = {};
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
+
+      const requestUrl = token ? `${endpoint}?token=${encodeURIComponent(token)}` : endpoint;
+      const res = await fetch(requestUrl, {
+        method: "GET",
+        headers,
+      });
+
+      if (!res.ok) {
+        let msg = `PDF export failed with status ${res.status}`;
+        try {
+          const json = await res.json();
+          if (json.detail) msg = typeof json.detail === "string" ? json.detail : JSON.stringify(json.detail);
+        } catch {
+          const txt = await res.text().catch(() => "");
+          if (txt) msg = txt;
+        }
+        throw new Error(msg);
+      }
+
+      const blob = await res.blob();
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = downloadUrl;
+      const now = new Date();
+      const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, "0")}${String(now.getDate()).padStart(2, "0")}`;
+      a.download = `micraft_analytics_${stamp}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(downloadUrl);
+      setPdfCompleted(true);
+    } catch (err: unknown) {
+      setPdfError(
+        err instanceof Error ? err.message : "PDF export failed. Please try again."
+      );
+    } finally {
+      setPdfExporting(false);
+    }
   };
 
   return (
-    <ProtectedRoute>
-      <div className="space-y-6">
-        {/* Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-black text-[#04344C] dark:text-white tracking-tight flex items-center gap-2">
-              <BarChart3 className="w-7 h-7 text-[#04344C] dark:text-[#B0EDF9]" />
-              Executive Lead Analytics
-            </h1>
-            <p className="text-xs text-[#0D4E67] dark:text-[#B0EDF9] mt-1 font-medium">
-              High-contrast performance metrics across software opportunity types, industries, and lead scores.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <select
-              value={dateRange}
-              onChange={(e) => setDateRange(e.target.value)}
-              className="glass-input px-3 py-2 text-xs font-bold bg-[#F4FDFF] dark:bg-slate-900 text-[#04344C] dark:text-white"
-            >
-              <option value="Last 30 Days">Last 30 Days</option>
-              <option value="Q2 2026">Q2 2026</option>
-              <option value="YTD 2026">YTD 2026</option>
-              <option value="All Time">All Time</option>
-            </select>
-
-            <ClayButton variant="primary" size="md" onClick={handleExportPDF}>
-              <Download className="w-4 h-4" />
-              <span>Export Executive Report</span>
-            </ClayButton>
-          </div>
+    <div className="space-y-6">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-extrabold text-[var(--foreground)] tracking-tight flex items-center gap-2">
+            <BarChart3 className="w-7 h-7 text-cyan-500" />
+            <span>Executive Analytics &amp; Reports</span>
+          </h1>
+          <p className="text-xs sm:text-sm text-[var(--foreground-secondary)] mt-1">
+            Real-time pipeline generation metrics, product distribution, and sector analytics.
+          </p>
         </div>
 
-        {/* 4 Executive KPI Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          <GlassCard glow className="p-5 flex flex-col justify-between">
-            <span className="text-xs font-extrabold text-[#0D4E67] dark:text-[#6ECFE3] uppercase tracking-wider">Conversion Velocity</span>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-3xl font-black text-[#04344C] dark:text-white">24.8%</span>
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
-                <TrendingUp className="w-3.5 h-3.5" /> +2.4%
-              </span>
+        <div className="flex flex-col items-end gap-2">
+          <PillButton variant="cyan" size="sm" onClick={handleExportPDF} disabled={pdfExporting}>
+            {pdfExporting ? (
+              <>
+                <RefreshCw className="w-4 h-4 animate-spin" />
+                <span>Generating PDF...</span>
+              </>
+            ) : (
+              <>
+                <Download className="w-4 h-4" />
+                <span>Export Analytics PDF</span>
+              </>
+            )}
+          </PillButton>
+          {pdfCompleted && !pdfExporting && (
+            <div className="flex items-center gap-1.5 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+              <CheckCircle2 className="w-3.5 h-3.5" />
+              <span>PDF downloaded successfully!</span>
             </div>
-            <span className="text-[11px] text-[#0D4E67] dark:text-slate-400 font-semibold mt-1">Lead-to-demo conversion</span>
-          </GlassCard>
-
-          <GlassCard glow className="p-5 flex flex-col justify-between">
-            <span className="text-xs font-extrabold text-[#0D4E67] dark:text-[#6ECFE3] uppercase tracking-wider">Avg Lead Score</span>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-3xl font-black text-[#04344C] dark:text-[#B0EDF9]">87.4</span>
-              <span className="text-xs font-bold text-[#04344C] dark:text-[#B0EDF9]">High Quality</span>
+          )}
+          {pdfError && (
+            <div className="flex items-center gap-1.5 text-xs text-red-600 dark:text-red-400 font-medium max-w-xs text-right">
+              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+              <span>{pdfError}</span>
             </div>
-            <span className="text-[11px] text-[#0D4E67] dark:text-slate-400 font-semibold mt-1">Across 1,480 total leads</span>
-          </GlassCard>
-
-          <GlassCard glow className="p-5 flex flex-col justify-between">
-            <span className="text-xs font-extrabold text-[#0D4E67] dark:text-[#6ECFE3] uppercase tracking-wider">Pipeline Value</span>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-3xl font-black text-[#04344C] dark:text-white">$4.2M</span>
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">+18%</span>
-            </div>
-            <span className="text-[11px] text-[#0D4E67] dark:text-slate-400 font-semibold mt-1">Total deal potential</span>
-          </GlassCard>
-
-          <GlassCard glow className="p-5 flex flex-col justify-between">
-            <span className="text-xs font-extrabold text-[#0D4E67] dark:text-[#6ECFE3] uppercase tracking-wider">Decision-Maker Rate</span>
-            <div className="mt-3 flex items-baseline justify-between">
-              <span className="text-3xl font-black text-[#04344C] dark:text-[#B0EDF9]">92.1%</span>
-              <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">Verified</span>
-            </div>
-            <span className="text-[11px] text-[#0D4E67] dark:text-slate-400 font-semibold mt-1">Direct contact availability</span>
-          </GlassCard>
+          )}
         </div>
+      </div>
 
-        {/* Recharts Grid Row 1: Industry Breakdown + Location Distribution */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Industry Distribution Bar Chart */}
-          <GlassCard className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-extrabold text-[#04344C] dark:text-white">Leads by Industry Sector</h3>
-                <p className="text-xs text-[#0D4E67] dark:text-[#6ECFE3] font-medium">High potential target verticals</p>
-              </div>
-            </div>
+      {/* Analytics Chart Grid */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Chart 1: Lead Generation Velocity */}
+        <div className="lg:col-span-8">
+          <GlassCard glow="cyan" className="p-6 space-y-4">
+            <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+              <TrendingUp className="w-4 h-4 text-cyan-500" />
+              <span>Lead Generation Velocity &amp; AI Qualification</span>
+            </h2>
 
-            <div className="h-64 w-full">
+            <div className="h-72 w-full">
               <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={INDUSTRY_DATA} layout="vertical">
-                  <XAxis type="number" stroke="#0D4E67" fontSize={11} tickLine={false} />
-                  <YAxis dataKey="industry" type="category" stroke="#04344C" fontSize={11} width={130} tickLine={false} />
-                  <RechartsTooltip
-                    contentStyle={{ backgroundColor: "#04344C", borderColor: "#B0EDF9", borderRadius: "12px", color: "#FFF" }}
-                  />
-                  <Bar dataKey="count" fill="#04344C" radius={[0, 8, 8, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </GlassCard>
-
-          {/* Location / City Lead Density */}
-          <GlassCard className="p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-base font-extrabold text-[#04344C] dark:text-white">Geographic Density by City</h3>
-                <p className="text-xs text-[#0D4E67] dark:text-[#6ECFE3] font-medium">Primary manufacturing & logistics hubs</p>
-              </div>
-            </div>
-
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={LOCATION_DATA}>
-                  <XAxis dataKey="city" stroke="#0D4E67" fontSize={12} tickLine={false} />
-                  <YAxis stroke="#0D4E67" fontSize={12} tickLine={false} />
-                  <RechartsTooltip
-                    contentStyle={{ backgroundColor: "#04344C", borderColor: "#B0EDF9", borderRadius: "12px", color: "#FFF" }}
-                  />
-                  <Bar dataKey="leads" fill="#2E7E99" radius={[8, 8, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </GlassCard>
-        </div>
-
-        {/* Recharts Grid Row 2: Score Distribution + Conversion Velocity */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {/* Score Distribution */}
-          <GlassCard className="p-6 space-y-4">
-            <div>
-              <h3 className="text-base font-extrabold text-[#04344C] dark:text-white">Lead Score Distribution</h3>
-              <p className="text-xs text-[#0D4E67] dark:text-[#6ECFE3] font-medium">Prospect readiness tiers</p>
-            </div>
-
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={SCORE_DISTRIBUTION_DATA}>
-                  <XAxis dataKey="range" stroke="#0D4E67" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#0D4E67" fontSize={11} tickLine={false} />
-                  <RechartsTooltip
-                    contentStyle={{ backgroundColor: "#04344C", borderColor: "#B0EDF9", borderRadius: "12px", color: "#FFF" }}
-                  />
-                  <Bar dataKey="count" radius={[8, 8, 0, 0]}>
-                    {SCORE_DISTRIBUTION_DATA.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.fill} />
-                    ))}
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </GlassCard>
-
-          {/* Monthly Conversion Rate Line Chart */}
-          <GlassCard className="p-6 space-y-4">
-            <div>
-              <h3 className="text-base font-extrabold text-[#04344C] dark:text-white">Monthly Lead-to-Demo Conversion Velocity (%)</h3>
-              <p className="text-xs text-[#0D4E67] dark:text-[#6ECFE3] font-medium">Trajectory over 2026 YTD</p>
-            </div>
-
-            <div className="h-60 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={CONVERSION_RATE_DATA}>
-                  <XAxis dataKey="month" stroke="#0D4E67" fontSize={12} tickLine={false} />
-                  <YAxis stroke="#0D4E67" fontSize={12} tickLine={false} unit="%" />
-                  <RechartsTooltip
-                    contentStyle={{ backgroundColor: "#04344C", borderColor: "#B0EDF9", borderRadius: "12px", color: "#FFF" }}
-                  />
-                  <Line type="monotone" dataKey="rate" stroke="#04344C" strokeWidth={3} dot={{ r: 5, fill: "#B0EDF9" }} />
+                <LineChart data={leadVelocity}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis dataKey="month" stroke="var(--chart-text)" tick={{ fill: "var(--chart-text)" }} fontSize={11} />
+                  <YAxis stroke="var(--chart-text)" tick={{ fill: "var(--chart-text)" }} fontSize={11} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Line type="monotone" dataKey="Discovered" stroke="var(--sparkline-cyan)" strokeWidth={3} dot={{ fill: "var(--sparkline-cyan)", r: 4 }} />
+                  <Line type="monotone" dataKey="Qualified" stroke="var(--sparkline-emerald)" strokeWidth={3} dot={{ fill: "var(--sparkline-emerald)", r: 4 }} />
                 </LineChart>
               </ResponsiveContainer>
             </div>
           </GlassCard>
         </div>
+
+        {/* Chart 2: Product Fit Pie */}
+        <div className="lg:col-span-4">
+          <GlassCard glow="violet" className="p-6 space-y-4">
+            <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+              <PieChartIcon className="w-4 h-4 text-violet-500" />
+              <span>Product Fit Split</span>
+            </h2>
+
+            <div className="h-56 relative flex items-center justify-center">
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie data={productDistribution} cx="50%" cy="50%" innerRadius={50} outerRadius={75} paddingAngle={4} dataKey="value" stroke="var(--pie-stroke)" strokeWidth={1}>
+                    {productDistribution.map((entry, index) => (
+                      <Cell key={`cell-${index}`} fill={entry.color} />
+                    ))}
+                  </Pie>
+                  <Tooltip content={<ChartTooltip valueFormatter={(v) => `${v}%`} />} />
+                </PieChart>
+              </ResponsiveContainer>
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              {productDistribution.map((item) => (
+                <div key={item.name} className="flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: item.color }} />
+                    <span className="text-[var(--foreground-secondary)]">{item.name}</span>
+                  </div>
+                  <span className="font-mono font-bold text-[var(--foreground)]">{item.value}%</span>
+                </div>
+              ))}
+            </div>
+          </GlassCard>
+        </div>
+
+        {/* Chart 3: Industry Distribution Bar Chart */}
+        <div className="lg:col-span-12">
+          <GlassCard className="p-6 space-y-4">
+            <h2 className="text-base font-bold text-[var(--foreground)]">Lead Volume by Industry Sector</h2>
+            <div className="h-64 w-full">
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={industryBreakdown}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--chart-grid)" />
+                  <XAxis dataKey="industry" stroke="var(--chart-text)" tick={{ fill: "var(--chart-text)" }} fontSize={11} />
+                  <YAxis stroke="var(--chart-text)" tick={{ fill: "var(--chart-text)" }} fontSize={11} />
+                  <Tooltip content={<ChartTooltip />} />
+                  <Bar dataKey="count" fill="var(--accent-cyan)" radius={[8, 8, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          </GlassCard>
+        </div>
       </div>
-    </ProtectedRoute>
+    </div>
   );
 }

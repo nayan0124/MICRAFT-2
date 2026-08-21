@@ -3,7 +3,7 @@
 import React, { useState } from "react";
 import { ProtectedRoute } from "@/components/shell/ProtectedRoute";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { ClayButton } from "@/components/ui/ClayButton";
+import { motion } from "framer-motion";
 import {
   UploadCloud,
   FileSpreadsheet,
@@ -42,20 +42,33 @@ export default function ImportDataPage() {
 
   return (
     <ProtectedRoute>
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-4xl mx-auto space-y-6 px-4 py-6">
         {/* Header */}
-        <div>
-          <h1 className="text-2xl font-black text-[#04344C] dark:text-white tracking-tight flex items-center gap-2">
-            <UploadCloud className="w-7 h-7 text-[#04344C] dark:text-[#B0EDF9]" />
+        <motion.div
+          initial={{ opacity: 0, y: -10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+        >
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold mb-2"
+            style={{
+              background: "rgba(200, 90, 50, 0.12)",
+              color: "var(--color-accent-rust)",
+              border: "1px solid rgba(200, 90, 50, 0.28)",
+            }}
+          >
+            <UploadCloud className="w-3.5 h-3.5" />
+            <span>Lead Data Ingestion</span>
+          </div>
+          <h1 className="font-serif text-4xl sm:text-5xl font-normal tracking-tight text-white">
             CSV / Excel Data Import
           </h1>
-          <p className="text-xs text-[#0D4E67] dark:text-[#B0EDF9] mt-1 font-medium">
+          <p className="text-sm mt-1 font-medium" style={{ color: "var(--color-text-muted)" }}>
             Import corporate registries or external lead lists with automatic column mapping & duplicate validation.
           </p>
-        </div>
+        </motion.div>
 
         {/* 3 Step Indicator */}
-        <div className="flex items-center justify-between p-3 rounded-2xl glass-panel border border-[#04344C]/15 dark:border-white/10 text-xs">
+        <div className="flex items-center justify-between p-3.5 rounded-2xl glass-card text-xs">
           {[
             { num: 1, label: "Upload File" },
             { num: 2, label: "Column Mapping & Validation" },
@@ -63,15 +76,17 @@ export default function ImportDataPage() {
           ].map((s) => (
             <div key={s.num} className="flex items-center gap-2">
               <div
-                className={`w-6 h-6 rounded-full font-bold flex items-center justify-center text-xs ${
-                  step >= s.num
-                    ? "bg-[#04344C] text-[#B0EDF9]"
-                    : "bg-[#B0EDF9]/30 text-[#04344C] dark:bg-slate-800 dark:text-slate-400"
-                }`}
+                className="w-6 h-6 rounded-full font-extrabold flex items-center justify-center text-xs"
+                style={{
+                  background: step >= s.num ? "rgba(200, 90, 50, 0.15)" : "rgba(107, 90, 80, 0.1)",
+                  border: step >= s.num ? "1px solid rgba(200, 90, 50, 0.35)" : "1px solid rgba(107, 90, 80, 0.2)",
+                  color: step >= s.num ? "var(--color-accent-rust)" : "var(--color-text-muted)",
+                }}
               >
                 {step > s.num ? <Check className="w-3.5 h-3.5" /> : s.num}
               </div>
-              <span className={step >= s.num ? "text-[#04344C] dark:text-white font-extrabold" : "text-[#0D4E67] dark:text-slate-500 font-semibold"}>
+              <span className="font-bold hidden sm:inline"
+                style={{ color: step >= s.num ? "var(--color-text-primary)" : "var(--color-text-tertiary)" }}>
                 {s.label}
               </span>
             </div>
@@ -80,12 +95,22 @@ export default function ImportDataPage() {
 
         {/* Step 1: Drag & Drop Zone */}
         {step === 1 && (
-          <GlassCard
-            glow
-            className="p-12 border-2 border-dashed border-[#04344C]/40 dark:border-[#B0EDF9]/40 hover:border-[#04344C] text-center space-y-4 cursor-pointer transition-all"
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="glass-card card-hover p-12 text-center space-y-4 cursor-pointer"
+            style={{
+              border: "2px dashed rgba(200, 90, 50, 0.35)",
+            }}
             onClick={handleSimulateDrop}
           >
-            <div className="w-16 h-16 rounded-3xl bg-[#04344C] text-[#B0EDF9] flex items-center justify-center mx-auto shadow-lg shadow-[#04344C]/30">
+            <div className="w-16 h-16 rounded-3xl flex items-center justify-center mx-auto"
+              style={{
+                background: "rgba(200, 90, 50, 0.12)",
+                border: "1px solid rgba(200, 90, 50, 0.28)",
+                color: "var(--color-accent-rust)",
+              }}
+            >
               {isUploading ? (
                 <RefreshCw className="w-8 h-8 animate-spin" />
               ) : (
@@ -93,40 +118,47 @@ export default function ImportDataPage() {
               )}
             </div>
             <div>
-              <h3 className="text-lg font-extrabold text-[#04344C] dark:text-white">
+              <h3 className="text-lg font-extrabold" style={{ color: "var(--color-text-primary)" }}>
                 {isUploading ? "Reading CSV File Structure..." : "Drag & Drop CSV / XLSX Lead File Here"}
               </h3>
-              <p className="text-xs text-[#0D4E67] dark:text-slate-400 mt-1 font-medium">
+              <p className="text-xs mt-1 font-medium" style={{ color: "var(--color-text-muted)" }}>
                 Supports .csv, .xlsx, .tsv up to 50MB. Click anywhere to select file.
               </p>
             </div>
-            <ClayButton variant="primary" size="md" className="mx-auto">
+            <button className="btn-rust text-xs mx-auto">
               <span>Select File from Computer</span>
-            </ClayButton>
-          </GlassCard>
+            </button>
+          </motion.div>
         )}
 
         {/* Step 2: Column Mapping Interface */}
         {step === 2 && (
           <div className="space-y-6">
-            <GlassCard className="p-6 space-y-4">
-              <div className="flex items-center justify-between border-b border-[#04344C]/15 dark:border-white/10 pb-3">
+            <div className="glass-card p-6 space-y-4">
+              <div className="flex items-center justify-between pb-3" style={{ borderBottom: "1px solid var(--color-glass-border)" }}>
                 <div className="flex items-center gap-2">
-                  <FileSpreadsheet className="w-5 h-5 text-[#04344C] dark:text-[#B0EDF9]" />
-                  <span className="text-sm font-bold text-[#04344C] dark:text-white">{fileName}</span>
-                  <span className="px-2 py-0.5 rounded-md bg-[#B0EDF9]/40 text-[#04344C] dark:bg-emerald-500/20 dark:text-emerald-300 text-[10px] font-extrabold border border-[#04344C]/25">
+                  <FileSpreadsheet className="w-5 h-5" style={{ color: "var(--color-accent-rust)" }} />
+                  <span className="text-sm font-extrabold" style={{ color: "var(--color-text-primary)" }}>{fileName}</span>
+                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase"
+                    style={{
+                      background: "rgba(91, 142, 125, 0.12)",
+                      color: "var(--color-accent-sage)",
+                      border: "1px solid rgba(91, 142, 125, 0.28)",
+                    }}
+                  >
                     142 Rows Detected
                   </span>
                 </div>
                 <button
                   onClick={() => setStep(1)}
-                  className="text-xs text-[#0D4E67] dark:text-slate-400 hover:text-[#04344C] dark:hover:text-white underline font-bold"
+                  className="text-xs underline font-bold"
+                  style={{ color: "var(--color-text-muted)" }}
                 >
                   Change File
                 </button>
               </div>
 
-              <h4 className="text-xs font-extrabold text-[#0D4E67] dark:text-[#6ECFE3] uppercase tracking-wider">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>
                 Map CSV Headers to Micraft Platform Fields
               </h4>
 
@@ -139,14 +171,20 @@ export default function ImportDataPage() {
                   { field: "contactName", label: "Decision-Maker Name" },
                   { field: "email", label: "Corporate Email" },
                 ].map((item) => (
-                  <div key={item.field} className="p-3 rounded-xl bg-[#B0EDF9]/20 dark:bg-slate-900/60 border border-[#04344C]/20 dark:border-white/10 flex items-center justify-between">
-                    <span className="text-xs font-bold text-[#04344C] dark:text-white">{item.label}</span>
+                  <div key={item.field} className="p-3.5 rounded-xl flex items-center justify-between"
+                    style={{
+                      background: "rgba(107, 90, 80, 0.06)",
+                      border: "1px solid var(--color-glass-border)",
+                    }}
+                  >
+                    <span className="text-xs font-extrabold" style={{ color: "var(--color-text-primary)" }}>{item.label}</span>
                     <select
                       value={(columnMapping as any)[item.field]}
                       onChange={(e) =>
                         setColumnMapping({ ...columnMapping, [item.field]: e.target.value })
                       }
-                      className="glass-input px-2.5 py-1 text-xs bg-[#F4FDFF] dark:bg-slate-900 text-[#04344C] dark:text-[#B0EDF9] font-bold"
+                      className="warm-search-input text-xs font-bold py-1 px-2.5 cursor-pointer"
+                      style={{ width: "auto" }}
                     >
                       <option value="Company_Name">Company_Name</option>
                       <option value="Industry_Sector">Industry_Sector</option>
@@ -158,37 +196,45 @@ export default function ImportDataPage() {
                   </div>
                 ))}
               </div>
-            </GlassCard>
+            </div>
 
             <div className="flex justify-end gap-3">
-              <ClayButton variant="ghost" onClick={() => setStep(1)}>
+              <button onClick={() => setStep(1)} className="btn-outline-rust text-xs">
                 Back
-              </ClayButton>
-              <ClayButton variant="primary" onClick={handleFinishImport}>
+              </button>
+              <button onClick={handleFinishImport} className="btn-rust text-xs">
                 <span>Process & Import 142 Leads</span>
                 <ArrowRight className="w-4 h-4" />
-              </ClayButton>
+              </button>
             </div>
           </div>
         )}
 
         {/* Step 3: Success Confirmation */}
         {step === 3 && (
-          <GlassCard glow className="p-8 text-center space-y-4 bg-gradient-to-tr from-[#04344C] to-[#0A5B82] text-white">
-            <div className="w-16 h-16 rounded-full bg-[#B0EDF9]/20 text-[#B0EDF9] flex items-center justify-center mx-auto shadow-lg shadow-[#04344C]/30">
-              <CheckCircle2 className="w-8 h-8 text-[#B0EDF9]" />
+          <GlassCard glow className="p-8 text-center space-y-4">
+            <div className="w-16 h-16 rounded-full flex items-center justify-center mx-auto"
+              style={{
+                background: "rgba(91, 142, 125, 0.15)",
+                border: "1px solid rgba(91, 142, 125, 0.35)",
+                color: "var(--color-accent-sage)",
+              }}
+            >
+              <CheckCircle2 className="w-8 h-8" />
             </div>
-            <h2 className="text-2xl font-black text-white">142 Leads Imported Successfully!</h2>
-            <p className="text-xs text-[#B0EDF9] max-w-md mx-auto font-medium">
-              3 duplicate records were routed to the <strong className="text-white">Data Review Queue</strong> for manual review. All valid leads are now searchable in your Lead Database.
+            <h2 className="text-2xl font-black" style={{ color: "var(--color-text-primary)" }}>
+              142 Leads Imported Successfully!
+            </h2>
+            <p className="text-xs max-w-md mx-auto font-medium" style={{ color: "var(--color-text-muted)" }}>
+              3 duplicate records were routed to the <strong style={{ color: "var(--color-accent-rust)" }}>Data Review Queue</strong> for manual review. All valid leads are now searchable in your Lead Database.
             </p>
             <div className="flex items-center justify-center gap-3 pt-2">
-              <ClayButton variant="primary" onClick={() => (window.location.href = "/database")}>
+              <button onClick={() => (window.location.href = "/database")} className="btn-rust text-xs">
                 View Imported Leads
-              </ClayButton>
-              <ClayButton variant="secondary" onClick={() => (window.location.href = "/review")}>
+              </button>
+              <button onClick={() => (window.location.href = "/review")} className="btn-outline-rust text-xs">
                 Review 3 Duplicate Flags
-              </ClayButton>
+              </button>
             </div>
           </GlassCard>
         )}

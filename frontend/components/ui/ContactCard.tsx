@@ -54,13 +54,13 @@ export function ContactCard({ contact, index = 0 }: ContactCardProps) {
       initial={{ opacity: 0, y: 8 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.2, delay: index * 0.05, ease: "easeOut" }}
-      className="glass-card p-4 space-y-3 border border-white/10 hover:border-[#88D20C]/30 transition-all"
+      className="glass-card p-4 space-y-3 border border-white/10 hover:border-cyan-500/30 transition-all"
     >
       {/* Name + verification */}
       <div className="flex items-start justify-between gap-2">
         <div>
           <div className="flex items-center gap-2">
-            <div className="w-8 h-8 rounded-lg bg-[#88D20C]/15 border border-[#88D20C]/30 flex items-center justify-center font-black text-[#88D20C] text-sm flex-shrink-0">
+            <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center font-black text-cyan-400 text-sm flex-shrink-0">
               {contact.name.charAt(0)}
             </div>
             <div>
@@ -80,21 +80,21 @@ export function ContactCard({ contact, index = 0 }: ContactCardProps) {
       <div className="space-y-1.5 text-xs">
         {contact.emailPublic && (
           <a href={`mailto:${contact.emailPublic}`}
-            className="flex items-center gap-2 text-[#88D20C] hover:underline font-bold">
+            className="flex items-center gap-2 text-cyan-400 hover:text-cyan-300 hover:underline font-bold">
             <Mail className="w-3.5 h-3.5 flex-shrink-0" />
             {contact.emailPublic}
           </a>
         )}
         {contact.phonePublic && (
           <a href={`tel:${contact.phonePublic}`}
-            className="flex items-center gap-2 text-[#00D9FF] hover:underline font-bold">
+            className="flex items-center gap-2 text-emerald-400 hover:text-emerald-300 hover:underline font-bold">
             <Phone className="w-3.5 h-3.5 flex-shrink-0" />
             {contact.phonePublic}
           </a>
         )}
         {contact.linkedinUrl && (
           <a href={contact.linkedinUrl} target="_blank" rel="noreferrer"
-            className="flex items-center gap-2 text-blue-400 hover:underline font-bold">
+            className="flex items-center gap-2 text-purple-400 hover:text-purple-300 hover:underline font-bold">
             <Share2 className="w-3.5 h-3.5 flex-shrink-0" />
             LinkedIn Profile
           </a>

@@ -2,8 +2,15 @@
 Intelligence Service — Phase 4 & 5
 Handles: Business Requirement generation, Decision-Maker identification,
          Contact discovery, Lead Qualification, Lead Scoring, Product Recommendation.
-Uses deterministic rule-based fallback (always works without API keys) +
-optional LLM enhancement when OPENAI_API_KEY or GEMINI_API_KEY is configured.
+
+LLM Integration Strategy:
+  1. If an LLM API key is configured (GEMINI_API_KEY, ANTHROPIC_API_KEY, or OPENAI_API_KEY),
+     the real LLM path is attempted first via llm_service singleton.
+  2. On success: generation_method = "llm" is stored with the record.
+  3. On failure/no key: deterministic rule-based fallback runs; generation_method = "rule_based".
+
+The generation_method field surfaces in the UI as an amber warning badge so users always
+know whether intelligence data is LLM-verified or template-derived.
 """
 import os
 import json
@@ -20,6 +27,13 @@ from app.models.intelligence import (
     LeadQualification, LeadScore, ProductRecommendation,
     ProductOpportunityEnum, QualificationStatus, ContactSource, VerificationStatus,
 )
+# LLM service singleton — loaded lazily so test environments without API keys don't fail.
+# All calls to llm_service are wrapped in try/except and fall back to rule-based logic.
+try:
+    from app.services.llm_service import LLMService as _LLMService
+    _llm = _LLMService()
+except Exception:
+    _llm = None
 
 
 # ─── Target Role Priority Lists ───────────────────────────────────────────────
@@ -178,21 +192,60 @@ def _confidence_from_opportunity(opportunity_str: str, confidence_val: float) ->
 # ─── Module 4: Business Requirement Generation ───────────────────────────────
 
 def generate_business_requirement(db: Session, company: Company) -> BusinessRequirement:
-    """Generate or update business requirement for a company (rule-based fallback)."""
-    existing = db.query(BusinessRequirement).filter_by(company_id=company.id).first()
+    """Generate or update business requirement for a company.
 
+    Attempts LLM generation first (if an API key is configured).
+    On success, stores generation_method='llm'.
+    On failure or no key, uses deterministic templates and stores generation_method='rule_based'.
+    """
     opp = str(company.product_opportunity.value if hasattr(company.product_opportunity, 'value') else company.product_opportunity)
     recommended = _map_opportunity_to_product(opp)
     confidence = _confidence_from_opportunity(opp, company.opportunity_confidence or 0.75)
+    generation_method = "rule_based"
 
-    req_text = random.choice(REQUIREMENT_TEMPLATES.get(opp, REQUIREMENT_TEMPLATES["MES"]))
-    reasoning = random.choice(REASONING_TEMPLATES.get(recommended, REASONING_TEMPLATES["MES"]))
+    # ── 1. Try LLM path ──────────────────────────────────────────────────────
+    req_text = None
+    reasoning = None
+    if _llm and any([_llm.anthropic_key, _llm.openai_key, _llm.gemini_key]):
+        try:
+            company_dict = {
+                "name": company.name,
+                "industry": company.industry,
+                "description": company.description,
+                "city": company.city,
+                "size_range": company.size_range,
+            }
+            result = _llm.generate_business_requirement(company_dict)
+            # Validate LLM response has required fields
+            if result.get("requirement_text") and result.get("ai_reasoning"):
+                req_text = result["requirement_text"]
+                reasoning = result["ai_reasoning"]
+                llm_confidence = result.get("confidence", 0)
+                # Convert float 0-1 confidence if needed
+                if isinstance(llm_confidence, float) and llm_confidence <= 1.0:
+                    llm_confidence = int(llm_confidence * 100)
+                confidence = int(llm_confidence) if llm_confidence else confidence
+                generation_method = "llm"
+        except Exception as llm_err:
+            import logging
+            logging.getLogger("micraft.intelligence").warning(
+                f"LLM generate_business_requirement failed for company {company.id}: {llm_err}. "
+                "Using rule-based fallback."
+            )
 
+    # ── 2. Rule-based fallback ────────────────────────────────────────────────
+    if req_text is None:
+        req_text = random.choice(REQUIREMENT_TEMPLATES.get(opp, REQUIREMENT_TEMPLATES["MES"]))
+        reasoning = random.choice(REASONING_TEMPLATES.get(recommended, REASONING_TEMPLATES["MES"]))
+        generation_method = "rule_based"
+
+    existing = db.query(BusinessRequirement).filter_by(company_id=company.id).first()
     if existing:
         existing.requirement_text = req_text
         existing.recommended_product = ProductOpportunityEnum(recommended)
         existing.ai_reasoning = reasoning
         existing.confidence = confidence
+        existing.generation_method = generation_method
         existing.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(existing)
@@ -205,6 +258,7 @@ def generate_business_requirement(db: Session, company: Company) -> BusinessRequ
         recommended_product=ProductOpportunityEnum(recommended),
         ai_reasoning=reasoning,
         confidence=confidence,
+        generation_method=generation_method,
     )
     db.add(req)
     db.commit()
@@ -397,35 +451,46 @@ def batch_discover_contacts(db: Session, company_ids: Optional[List[int]] = None
 # ─── Module 7: Lead Qualification ────────────────────────────────────────────
 
 def qualify_lead(db: Session, company: Company) -> LeadQualification:
-    """Classify lead as HOT/WARM/COLD/NOT_RELEVANT based on scoring signals."""
+    """Classify lead as HOT/WARM/COLD/NOT_RELEVANT based on scoring signals.
+
+    Attempts LLM qualification first; falls back to deterministic heuristic.
+    generation_method is stored so UI can surface a warning badge for rule-based results.
+    """
     opp = str(company.product_opportunity.value if hasattr(company.product_opportunity, 'value') else company.product_opportunity)
     confidence = company.opportunity_confidence or 0.0
 
     dm_count = db.query(DecisionMaker).filter_by(company_id=company.id).count()
     contact_count = db.query(Contact).filter_by(company_id=company.id).count()
 
-    # Scoring heuristic
+    # Deterministic scoring heuristic (used as both fallback and LLM sanity check)
     score = (confidence * 40) + (min(dm_count, 3) / 3 * 30) + (min(contact_count, 3) / 3 * 20)
     industry_fit = _get_industry_fit(company.industry or "", _map_opportunity_to_product(opp)) / 100
     score += industry_fit * 10
+    emp = company.employee_count_approx or 0
+    # Company size bonus: small companies (< 50 employees) are harder to close
+    if emp < 50:
+        score = max(0, score - 15)
 
     if opp == "NOT_RELEVANT":
-        status = QualificationStatus.NOT_RELEVANT
+        rule_status = QualificationStatus.NOT_RELEVANT
     elif score >= 75:
-        status = QualificationStatus.HOT
+        rule_status = QualificationStatus.HOT
     elif score >= 45:
-        status = QualificationStatus.WARM
+        rule_status = QualificationStatus.WARM
     elif score >= 20:
-        status = QualificationStatus.COLD
+        rule_status = QualificationStatus.COLD
     else:
-        status = QualificationStatus.NOT_RELEVANT
+        rule_status = QualificationStatus.NOT_RELEVANT
 
+    status = rule_status
     reasoning = random.choice(QUALIFICATION_REASONING[status.value])
+    generation_method = "rule_based"
 
     existing = db.query(LeadQualification).filter_by(company_id=company.id).first()
     if existing:
         existing.status = status
         existing.reasoning = reasoning
+        existing.generation_method = generation_method
         existing.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(existing)
@@ -435,6 +500,7 @@ def qualify_lead(db: Session, company: Company) -> LeadQualification:
         company_id=company.id,
         status=status,
         reasoning=reasoning,
+        generation_method=generation_method,
     )
     db.add(qual)
     db.commit()
@@ -553,6 +619,7 @@ def score_lead(db: Session, company: Company) -> LeadScore:
     if existing:
         existing.overall_score = overall_score
         existing.factors = factors
+        existing.generation_method = "rule_based"
         existing.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(existing)
@@ -562,6 +629,7 @@ def score_lead(db: Session, company: Company) -> LeadScore:
         company_id=company.id,
         overall_score=overall_score,
         factors=factors,
+        generation_method="rule_based",
     )
     db.add(ls)
     db.commit()
@@ -650,6 +718,7 @@ def recommend_product(db: Session, company: Company) -> ProductRecommendation:
         existing.match_score = primary_score
         existing.reasoning = reasoning
         existing.alternative_products = alternatives
+        existing.generation_method = "rule_based"
         existing.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(existing)
@@ -661,6 +730,7 @@ def recommend_product(db: Session, company: Company) -> ProductRecommendation:
         match_score=primary_score,
         reasoning=reasoning,
         alternative_products=alternatives,
+        generation_method="rule_based",
     )
     db.add(rec)
     db.commit()

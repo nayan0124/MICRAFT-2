@@ -1,306 +1,479 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { ProtectedRoute } from "@/components/shell/ProtectedRoute";
-import { KPICard, KPICardData } from "@/components/ui/KPICard";
-import { AIRecommendationCard, AIRecommendation } from "@/components/ui/AIRecommendationCard";
-import { LeadScoreRing } from "@/components/ui/LeadScoreRing";
-import { OpportunityBadge } from "@/components/ui/OpportunityBadge";
-import { INITIAL_COMPANIES, CompanyLead } from "@/lib/mockData";
+import { motion } from "framer-motion";
 import {
-  TrendingUp,
-  Sparkles,
+  Users,
+  Flame,
+  CheckCircle2,
+  UserCheck,
   ArrowRight,
-  ChevronRight,
+  TrendingUp,
+  Bot,
+  Compass,
+  Sparkles,
   Zap,
-  Building2,
-  Compass
+  Activity,
+  Layers,
 } from "lucide-react";
-import {
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  CartesianGrid,
-  Tooltip as RechartsTooltip,
-  ResponsiveContainer,
-  PieChart,
-  Pie,
-  Cell
-} from "recharts";
+import { GlassCard } from "@/components/ui/GlassCard";
+import { PillButton } from "@/components/ui/PillButton";
+import { ChartTooltip } from "@/components/ui/ChartTooltip";
+import { AIEngine3D } from "@/components/hero/AIEngine3D";
+import { ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell, Tooltip } from "recharts";
 
-const KPI_CARDS: KPICardData[] = [
-  { id: "1", label: "Total Leads Discovered", value: 1480, change: 14, trend: "up", icon: "building" },
-  { id: "2", label: "Hot Opportunity Leads", value: 462, change: 22, trend: "up", icon: "flame" },
-  { id: "3", label: "Qualified This Week", value: 84, change: 8, trend: "up", icon: "check-circle" },
-  { id: "4", label: "Decision-Makers Verified", value: 2840, change: 19, trend: "up", icon: "users" },
-];
+export default function DashboardPage() {
+  const [stats, setStats] = useState({
+    discovered: 1480,
+    hot: 462,
+    qualified: 84,
+    outreach: 28,
+    decisionMakers: 2840,
+  });
 
-const LEAD_TREND_DATA = [
-  { month: "Jan", Discovered: 120, Qualified: 35 },
-  { month: "Feb", Discovered: 190, Qualified: 55 },
-  { month: "Mar", Discovered: 280, Qualified: 88 },
-  { month: "Apr", Discovered: 410, Qualified: 140 },
-  { month: "May", Discovered: 620, Qualified: 210 },
-  { month: "Jun", Discovered: 890, Qualified: 310 },
-  { month: "Jul", Discovered: 1480, Qualified: 462 },
-];
+  // Animated Count Up Effect
+  useEffect(() => {
+    const duration = 1000;
+    const steps = 30;
+    const stepTime = duration / steps;
+    let step = 0;
 
-const PRODUCT_CHART_DATA = [
-  { name: "MES Software", value: 42, color: "#88D20C" },
-  { name: "DMS Software", value: 35, color: "#00D9FF" },
-  { name: "Courier Mgmt", value: 23, color: "#8B5CF6" },
-];
+    const timer = setInterval(() => {
+      step++;
+      const progress = step / steps;
+      setStats({
+        discovered: Math.floor(1480 * progress),
+        hot: Math.floor(462 * progress),
+        qualified: Math.floor(84 * progress),
+        outreach: Math.floor(28 * progress),
+        decisionMakers: Math.floor(2840 * progress),
+      });
+      if (step >= steps) clearInterval(timer);
+    }, stepTime);
 
-const SAMPLE_AI_RECOMMENDATION: AIRecommendation = {
-  product: "Manufacturing Execution System (MES)",
-  score: 94,
-  confidence: 98,
-  requirement: "Automated CNC line monitoring & IATF 16949 quality tracking",
-  explanation: "Apex Precision Dynamics recently commissioned a 50,000 sq ft automotive facility in Chakan Pune. High operational signals suggest immediate MES software replacement.",
-  signals: [
-    "50,000 sq ft plant expansion",
-    "ISO/IATF 16949 compliance requirement",
-    "4 CNC machining lines installed",
-    "120+ Shop floor staff hiring"
-  ],
-  targetCompany: "Apex Precision Dynamics",
-  targetId: "lead-1"
-};
+    return () => clearInterval(timer);
+  }, []);
 
-export default function OverviewDashboardPage() {
-  const [companies] = useState<CompanyLead[]>(INITIAL_COMPANIES);
+  // Mini Sparkline Datasets
+  const sparklineDiscovered = [
+    { v: 1200 }, { v: 1250 }, { v: 1310 }, { v: 1380 }, { v: 1420 }, { v: 1480 }
+  ];
+  const sparklineHot = [
+    { v: 340 }, { v: 380 }, { v: 410 }, { v: 430 }, { v: 450 }, { v: 462 }
+  ];
+  const sparklineQualified = [
+    { v: 50 }, { v: 62 }, { v: 71 }, { v: 78 }, { v: 80 }, { v: 84 }
+  ];
+  const sparklineContacts = [
+    { v: 2100 }, { v: 2300 }, { v: 2500 }, { v: 2680 }, { v: 2750 }, { v: 2840 }
+  ];
+
+  // Top Operational Needs Donut Data
+  const donutData = [
+    { name: "MES Systems", value: 42, color: "#8B5CF6" },
+    { name: "DMS Systems", value: 28, color: "#F59E0B" },
+    { name: "Courier Software", value: 18, color: "#22C55E" },
+    { name: "Other Software", value: 12, color: "#3B82F6" },
+  ];
+
+  // Live Activity Feed Items
+  const activityFeed = [
+    { id: 1, title: "AI discovered 27 new companies", time: "2 mins ago", type: "discovery", icon: Compass, color: "text-cyan-400" },
+    { id: 2, title: "3 companies matched high fit", time: "5 mins ago", type: "fit", icon: Flame, color: "text-amber-400" },
+    { id: 3, title: "14 leads verified successfully", time: "12 mins ago", type: "verify", icon: CheckCircle2, color: "text-emerald-400" },
+    { id: 4, title: "Outreach email sent to 8 leads", time: "25 mins ago", type: "outreach", icon: Zap, color: "text-violet-400" },
+    { id: 5, title: "New decision maker identified", time: "1 hour ago", type: "contact", icon: UserCheck, color: "text-cyan-300" },
+  ];
 
   return (
-    <ProtectedRoute>
-      <div className="space-y-6">
-        {/* Hero Banner Header */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 py-2">
-          <div>
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black bg-[#88D20C]/15 text-[#88D20C] border border-[#88D20C]/30 mb-2">
-              <Zap className="w-3.5 h-3.5" />
-              <span>Real-Time Sales Intelligence</span>
-            </div>
-            <h1 className="text-3xl lg:text-4xl font-extrabold text-foreground tracking-tight">
-              Executive Lead Overview
-            </h1>
-            <p className="text-xs text-muted-foreground mt-1 font-semibold">
-              B2B software opportunity detection, contact verification, and pipeline acceleration.
-            </p>
+    <div className="space-y-8">
+      {/* ── SECTION 1: HERO & 3D ENGINE CENTERPIECE ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center animate-fade-in-up">
+        {/* Left Welcome Header */}
+        <div className="lg:col-span-5 space-y-4 text-left">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-cyan-500/10 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30">
+            <Sparkles className="w-4 h-4 text-cyan-500 animate-pulse" />
+            <span>Autonomous Intelligence Engine</span>
           </div>
 
-          <div className="flex items-center gap-3">
-            <Link href="/discovery">
-              <button className="px-4 py-2 bg-[#88D20C] hover:bg-[#7abe08] text-[#030202] font-black rounded-xl text-xs transition-all flex items-center gap-2 shadow-md shadow-[#88D20C]/20 cursor-pointer">
-                <Sparkles className="w-4 h-4" />
-                <span>AI Lead Discovery</span>
-              </button>
-            </Link>
+          <h1 className="text-4xl sm:text-5xl font-extrabold tracking-tight text-[var(--foreground)] leading-tight">
+            Good morning, <span className="bg-gradient-to-r from-cyan-500 via-teal-500 to-cyan-400 dark:from-cyan-400 dark:via-teal-300 dark:to-cyan-200 bg-clip-text text-transparent">Nayan!</span>
+          </h1>
 
-            <Link href="/pipeline">
-              <button className="px-4 py-2 bg-white/5 hover:bg-white/10 text-foreground border border-white/10 font-bold rounded-xl text-xs transition-all cursor-pointer">
-                <span>View Kanban Pipeline</span>
-              </button>
+          <p className="text-sm sm:text-base text-[var(--foreground-secondary)] leading-relaxed">
+            Your AI engine has discovered <strong className="text-[var(--foreground)] font-bold">27 new high-potential opportunities</strong> today across MES, DMS, and Courier logistics sectors.
+          </p>
+
+          <div className="pt-2 flex items-center gap-3">
+            <Link href="/leads">
+              <PillButton variant="cyan" size="md">
+                <span>Explore Opportunities</span>
+                <ArrowRight className="w-4 h-4" />
+              </PillButton>
             </Link>
           </div>
         </div>
 
-        {/* 4 KPI Trend Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {KPI_CARDS.map((card, i) => (
-            <KPICard key={card.id} card={card} index={i} />
-          ))}
-        </div>
-
-        {/* Lead Pipeline Trend Line Chart & AI Qualified Sidebar */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 glass-card p-6 space-y-4">
-            <div className="flex items-center justify-between">
-              <div>
-                <h3 className="text-lg font-extrabold text-foreground">Lead Generation & Opportunity Trend</h3>
-                <p className="text-xs text-muted-foreground font-semibold">Monthly breakdown of discovered vs. AI-qualified leads</p>
-              </div>
-              <span className="text-xs font-black text-[#88D20C] bg-[#88D20C]/15 border border-[#88D20C]/30 px-3 py-1 rounded-full">
-                2026 YTD
-              </span>
-            </div>
-
-            <div className="h-64 w-full">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={LEAD_TREND_DATA} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="rgba(255, 255, 255, 0.08)" />
-                  <XAxis dataKey="month" stroke="#64748B" fontSize={11} tickLine={false} />
-                  <YAxis stroke="#64748B" fontSize={11} tickLine={false} />
-                  <RechartsTooltip
-                    contentStyle={{
-                      backgroundColor: "rgba(11, 14, 23, 0.95)",
-                      border: "1px solid rgba(136, 210, 12, 0.4)",
-                      borderRadius: "12px",
-                      color: "#F3F3F3",
-                      fontSize: "12px",
-                      fontWeight: 700
-                    }}
-                  />
-                  <Line type="monotone" dataKey="Discovered" stroke="#00D9FF" strokeWidth={3} dot={{ fill: "#00D9FF", r: 4 }} />
-                  <Line type="monotone" dataKey="Qualified" stroke="#88D20C" strokeWidth={3} dot={{ fill: "#88D20C", r: 4 }} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-
-          {/* Recent AI-Qualified Lead Score Rings */}
-          <div className="glass-card p-6 flex flex-col justify-between">
-            <div>
-              <h3 className="text-lg font-extrabold text-foreground mb-1">Top AI-Qualified</h3>
-              <p className="text-xs text-muted-foreground font-semibold mb-4">Highest confidence software opportunities</p>
-            </div>
-
-            <div className="space-y-3.5">
-              {companies.slice(0, 3).map((comp, idx) => (
-                <div key={comp.id} className="flex items-center justify-between p-3 rounded-xl bg-white/5 border border-white/10 hover:border-[#88D20C]/30 transition-all">
-                  <div className="flex items-center gap-3">
-                    <div className="w-9 h-9 rounded-xl bg-[#88D20C]/15 border border-[#88D20C]/30 text-[#88D20C] font-black text-sm flex items-center justify-center">
-                      {comp.name.charAt(0)}
-                    </div>
-                    <div>
-                      <p className="text-xs font-extrabold text-foreground leading-tight">{comp.name}</p>
-                      <p className="text-[10px] text-muted-foreground font-semibold">{comp.industry}</p>
-                    </div>
-                  </div>
-                  <LeadScoreRing score={comp.productConfidence} size={42} strokeWidth={3.5} />
-                </div>
-              ))}
-            </div>
-
-            <Link href="/database" className="mt-4">
-              <button className="w-full py-2 bg-white/5 hover:bg-white/10 border border-white/10 text-foreground font-bold text-xs rounded-xl flex items-center justify-center gap-1.5 transition-colors cursor-pointer">
-                <span>View All 1,480 Leads</span>
-                <ChevronRight className="w-4 h-4 text-[#88D20C]" />
-              </button>
-            </Link>
-          </div>
-        </div>
-
-        {/* Product Breakdown Pie Chart & Prescriptive AI Recommendation Card */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <div className="glass-card p-6 flex flex-col justify-between">
-            <div>
-              <h3 className="text-lg font-extrabold text-foreground">Leads by Software Need</h3>
-              <p className="text-xs text-muted-foreground font-semibold">Distribution of detected B2B product opportunities</p>
-            </div>
-
-            <div className="h-48 w-full relative flex items-center justify-center my-2">
-              <ResponsiveContainer width="100%" height="100%">
-                <PieChart>
-                  <Pie
-                    data={PRODUCT_CHART_DATA}
-                    cx="50%"
-                    cy="50%"
-                    innerRadius={55}
-                    outerRadius={80}
-                    paddingAngle={4}
-                    dataKey="value"
-                  >
-                    {PRODUCT_CHART_DATA.map((entry, index) => (
-                      <Cell key={`cell-${index}`} fill={entry.color} stroke="none" />
-                    ))}
-                  </Pie>
-                </PieChart>
-              </ResponsiveContainer>
-              <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none text-center">
-                <span className="text-2xl font-black text-foreground">100%</span>
-                <span className="text-[10px] text-[#88D20C] uppercase font-extrabold">Verified</span>
-              </div>
-            </div>
-
-            <div className="space-y-2 pt-2 border-t border-white/10 text-xs">
-              {PRODUCT_CHART_DATA.map((item) => (
-                <div key={item.name} className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
-                    <span className="text-foreground font-bold">{item.name}</span>
-                  </div>
-                  <span className="font-black text-foreground">{item.value}%</span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="lg:col-span-2">
-            <AIRecommendationCard recommendation={SAMPLE_AI_RECOMMENDATION} />
-          </div>
-        </div>
-
-        {/* High-Priority Qualified Leads Data Table */}
-        <div className="glass-card p-6 space-y-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <h3 className="text-lg font-extrabold text-foreground">High-Priority Qualified Leads</h3>
-              <p className="text-xs text-muted-foreground font-semibold">Verified B2B companies with confirmed operational signals</p>
-            </div>
-            <Link href="/database">
-              <button className="px-3.5 py-1.5 bg-white/5 hover:bg-white/10 text-foreground border border-white/10 rounded-xl text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer">
-                <span>Database</span>
-                <ChevronRight className="w-4 h-4 text-[#88D20C]" />
-              </button>
-            </Link>
-          </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead>
-                <tr className="border-b border-white/10 text-muted-foreground font-extrabold uppercase tracking-wider">
-                  <th className="pb-3 px-3">Company</th>
-                  <th className="pb-3 px-3">Industry</th>
-                  <th className="pb-3 px-3">Location</th>
-                  <th className="pb-3 px-3">Software Fit</th>
-                  <th className="pb-3 px-3 text-center">Score Ring</th>
-                  <th className="pb-3 px-3">Sales Stage</th>
-                  <th className="pb-3 px-3 text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-white/5">
-                {companies.slice(0, 5).map((comp) => (
-                  <tr key={comp.id} className="hover:bg-white/5 transition-colors group">
-                    <td className="py-3 px-3 font-bold text-foreground flex items-center gap-2.5">
-                      <div className="w-8 h-8 rounded-lg bg-[#88D20C]/15 border border-[#88D20C]/30 text-[#88D20C] flex items-center justify-center font-black">
-                        {comp.name.charAt(0)}
-                      </div>
-                      <div>
-                        <div className="font-extrabold text-foreground group-hover:text-[#88D20C] transition-colors">
-                          {comp.name}
-                        </div>
-                        <div className="text-[10px] text-muted-foreground font-semibold">{comp.businessType}</div>
-                      </div>
-                    </td>
-                    <td className="py-3 px-3 text-foreground font-bold">{comp.industry}</td>
-                    <td className="py-3 px-3 text-muted-foreground font-semibold">{comp.city}, {comp.state}</td>
-                    <td className="py-3 px-3">
-                      <OpportunityBadge opportunity={comp.productFit} confidence={comp.productConfidence} size="sm" />
-                    </td>
-                    <td className="py-3 px-3 text-center">
-                      <LeadScoreRing score={comp.leadScore} size={36} strokeWidth={3} />
-                    </td>
-                    <td className="py-3 px-3">
-                      <span className="px-2.5 py-1 rounded-full bg-[#88D20C]/15 text-[#88D20C] text-[10px] font-extrabold border border-[#88D20C]/30">
-                        {comp.salesStage}
-                      </span>
-                    </td>
-                    <td className="py-3 px-3 text-right">
-                      <Link href={`/lead/${comp.id}`}>
-                        <button className="px-3 py-1.5 bg-white/5 hover:bg-white/10 text-foreground border border-white/10 rounded-xl text-xs font-bold transition-all cursor-pointer">
-                          View Profile
-                        </button>
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        {/* Center 3D Orbital Hero Engine */}
+        <div className="lg:col-span-7">
+          <AIEngine3D />
         </div>
       </div>
-    </ProtectedRoute>
+
+      {/* ── SECTION 2: 4 STAT CARDS & AI INSIGHT CARD ── */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 animate-fade-in-up delay-150">
+        {/* Stat 1: Total Discovered */}
+        <GlassCard glow="cyan" className="p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--foreground-secondary)]">Total Discovered</span>
+            <div className="w-8 h-8 rounded-xl bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
+              <Users className="w-4 h-4" />
+            </div>
+          </div>
+
+          <div className="flex items-baseline justify-between">
+            <span className="text-3xl font-extrabold text-[var(--foreground)] font-mono">{stats.discovered.toLocaleString()}</span>
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+              <TrendingUp className="w-3 h-3" />
+              +14%
+            </span>
+          </div>
+
+          <div className="h-10 w-full pt-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={sparklineDiscovered}>
+                <Area type="monotone" dataKey="v" stroke="var(--sparkline-cyan)" fill="rgba(8, 145, 178, 0.15)" strokeWidth={2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
+
+        {/* Stat 2: Hot Opportunities */}
+        <GlassCard glow="amber" className="p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--foreground-secondary)]">Hot Opportunities</span>
+            <div className="w-8 h-8 rounded-xl bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+              <Flame className="w-4 h-4" />
+            </div>
+          </div>
+
+          <div className="flex items-baseline justify-between">
+            <span className="text-3xl font-extrabold text-[var(--foreground)] font-mono">{stats.hot.toLocaleString()}</span>
+            <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-0.5">
+              <TrendingUp className="w-3 h-3" />
+              +18%
+            </span>
+          </div>
+
+          <div className="h-10 w-full pt-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={sparklineHot}>
+                <Area type="monotone" dataKey="v" stroke="var(--sparkline-amber)" fill="rgba(217, 119, 6, 0.15)" strokeWidth={2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
+
+        {/* Stat 3: Qualified This Week */}
+        <GlassCard glow="emerald" className="p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--foreground-secondary)]">Qualified This Week</span>
+            <div className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+              <CheckCircle2 className="w-4 h-4" />
+            </div>
+          </div>
+
+          <div className="flex items-baseline justify-between">
+            <span className="text-3xl font-extrabold text-[var(--foreground)] font-mono">{stats.qualified.toLocaleString()}</span>
+            <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 flex items-center gap-0.5">
+              <TrendingUp className="w-3 h-3" />
+              +9%
+            </span>
+          </div>
+
+          <div className="h-10 w-full pt-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={sparklineQualified}>
+                <Area type="monotone" dataKey="v" stroke="var(--sparkline-emerald)" fill="rgba(5, 150, 105, 0.15)" strokeWidth={2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
+
+        {/* Stat 4: Decision Makers */}
+        <GlassCard glow="violet" className="p-5 space-y-3">
+          <div className="flex items-center justify-between">
+            <span className="text-xs font-semibold text-[var(--foreground-secondary)]">Decision Makers</span>
+            <div className="w-8 h-8 rounded-xl bg-violet-500/20 text-violet-600 dark:text-violet-400 flex items-center justify-center">
+              <UserCheck className="w-4 h-4" />
+            </div>
+          </div>
+
+          <div className="flex items-baseline justify-between">
+            <span className="text-3xl font-extrabold text-[var(--foreground)] font-mono">{stats.decisionMakers.toLocaleString()}</span>
+            <span className="text-xs font-semibold text-violet-600 dark:text-violet-400 flex items-center gap-0.5">
+              <TrendingUp className="w-3 h-3" />
+              +22%
+            </span>
+          </div>
+
+          <div className="h-10 w-full pt-1">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={sparklineContacts}>
+                <Area type="monotone" dataKey="v" stroke="var(--sparkline-violet)" fill="rgba(109, 40, 217, 0.15)" strokeWidth={2} />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        </GlassCard>
+      </div>
+
+      {/* ── SECTION 3: AI INSIGHT & PIPELINE STRIP ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fade-in-up delay-300">
+        {/* AI Insight Card with Cute Robot Avatar */}
+        <div className="lg:col-span-5">
+          <GlassCard glow="cyan" className="p-6 h-full flex flex-col justify-between space-y-4 border-cyan-500/30 bg-gradient-to-br from-cyan-500/10 via-[var(--card)] to-[var(--card)]">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">AI Insight</span>
+                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-cyan-500/20 text-cyan-700 dark:text-cyan-300 border border-cyan-500/40">NEW</span>
+              </div>
+              <Bot className="w-5 h-5 text-cyan-500 animate-pulse" />
+            </div>
+
+            <div className="flex items-center gap-4">
+              {/* Glowing 3D Robot Avatar Motif */}
+              <div className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-400 via-teal-300 to-violet-400 p-0.5 shadow-[0_0_30px_rgba(34,211,238,0.5)] shrink-0 flex items-center justify-center">
+                <div className="w-full h-full rounded-[14px] bg-slate-950 flex items-center justify-center">
+                  <Bot className="w-8 h-8 text-cyan-300" />
+                </div>
+              </div>
+
+              <p className="text-xs sm:text-sm text-[var(--foreground)] leading-relaxed font-medium">
+                AI detected a <strong className="text-cyan-600 dark:text-cyan-300 font-bold">92% operational fit</strong> for 14 manufacturing companies using legacy DMS systems.
+              </p>
+            </div>
+
+            <div className="pt-2">
+              <Link href="/ai-insights">
+                <PillButton variant="cyan" size="sm" className="w-full sm:w-auto">
+                  <span>View Insight</span>
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </PillButton>
+              </Link>
+            </div>
+          </GlassCard>
+        </div>
+
+        {/* Lead Pipeline Node Flow Strip */}
+        <div className="lg:col-span-7">
+          <GlassCard className="p-6 h-full flex flex-col justify-between space-y-6">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+                <Layers className="w-4 h-4 text-cyan-500" />
+                <span>Lead Pipeline Flow</span>
+              </h2>
+              <Link href="/outreach" className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1">
+                <span>View Pipeline Analytics</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            </div>
+
+            {/* 4 Connected Nodes with 3-Segment Color-Matched Connector Beam */}
+            <div className="relative flex items-start justify-between py-2">
+              {/* Flowing Connector Line: 3 Color-Matched Segments spanning icon centers */}
+              <div className="absolute top-7 left-[12.5%] right-[12.5%] -translate-y-1/2 flex items-center z-0">
+                {/* Segment 1: Discover (Cyan) -> AI Score (Violet) */}
+                <div className="flex-1 h-1 bg-gradient-to-r from-cyan-400 via-teal-400 to-violet-500 rounded-l-full relative overflow-hidden">
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/80 dark:via-white/80 to-transparent animate-pulse" />
+                </div>
+
+                {/* Segment 2: AI Score (Violet) -> Verify (Amber) */}
+                <div className="flex-1 h-1 bg-gradient-to-r from-violet-500 via-purple-400 to-amber-500 relative overflow-hidden">
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/80 dark:via-white/80 to-transparent animate-pulse delay-150" />
+                </div>
+
+                {/* Segment 3: Verify (Amber) -> Outreach (Green) */}
+                <div className="flex-1 h-1 bg-gradient-to-r from-amber-500 via-yellow-400 to-emerald-500 rounded-r-full relative overflow-hidden">
+                  <div className="absolute inset-0 bg-gradient-to-r from-transparent via-white/80 dark:via-white/80 to-transparent animate-pulse delay-300" />
+                </div>
+              </div>
+
+              {/* Column 1: Discover */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.06, ease: "easeOut" }}
+                whileHover={{ y: -2 }}
+                className="flex-1 flex flex-col items-center text-center gap-1 relative z-10 group cursor-pointer"
+              >
+                <motion.div
+                  animate={{ boxShadow: ["0 0 10px rgba(34,211,238,0.2)", "0 0 22px rgba(34,211,238,0.5)", "0 0 10px rgba(34,211,238,0.2)"] }}
+                  transition={{ duration: 3.5, repeat: Infinity, ease: "easeInOut" }}
+                  className="w-14 h-14 rounded-full bg-white dark:bg-[#0B0F17] border-2 border-cyan-400 flex items-center justify-center text-cyan-600 dark:text-cyan-400 transition-transform group-hover:scale-105 shrink-0 shadow-sm dark:shadow-md"
+                >
+                  <Compass className="w-6 h-6" />
+                </motion.div>
+                <span className="mt-1.5 text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-white">Discover</span>
+                <span className="text-base sm:text-lg font-mono font-extrabold text-cyan-600 dark:text-cyan-400">{stats.discovered.toLocaleString()}</span>
+                <span className="text-xs font-medium text-[#64748B] dark:text-slate-400">Companies</span>
+              </motion.div>
+
+              {/* Column 2: AI Score */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.12, ease: "easeOut" }}
+                whileHover={{ y: -2 }}
+                className="flex-1 flex flex-col items-center text-center gap-1 relative z-10 group cursor-pointer"
+              >
+                <motion.div
+                  animate={{ boxShadow: ["0 0 10px rgba(139,92,246,0.2)", "0 0 22px rgba(139,92,246,0.5)", "0 0 10px rgba(139,92,246,0.2)"] }}
+                  transition={{ duration: 3.5, repeat: Infinity, delay: 0.5, ease: "easeInOut" }}
+                  className="w-14 h-14 rounded-full bg-white dark:bg-[#0B0F17] border-2 border-violet-400 flex items-center justify-center text-violet-600 dark:text-violet-400 transition-transform group-hover:scale-105 shrink-0 shadow-sm dark:shadow-md"
+                >
+                  <Bot className="w-6 h-6" />
+                </motion.div>
+                <span className="mt-1.5 text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-white">AI Score</span>
+                <span className="text-base sm:text-lg font-mono font-extrabold text-violet-600 dark:text-violet-400">{stats.hot.toLocaleString()}</span>
+                <span className="text-xs font-medium text-[#64748B] dark:text-slate-400">High Fit</span>
+              </motion.div>
+
+              {/* Column 3: Verify */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.18, ease: "easeOut" }}
+                whileHover={{ y: -2 }}
+                className="flex-1 flex flex-col items-center text-center gap-1 relative z-10 group cursor-pointer"
+              >
+                <motion.div
+                  animate={{ boxShadow: ["0 0 10px rgba(245,158,11,0.2)", "0 0 22px rgba(245,158,11,0.5)", "0 0 10px rgba(245,158,11,0.2)"] }}
+                  transition={{ duration: 3.5, repeat: Infinity, delay: 1, ease: "easeInOut" }}
+                  className="w-14 h-14 rounded-full bg-white dark:bg-[#0B0F17] border-2 border-amber-400 flex items-center justify-center text-amber-600 dark:text-amber-400 transition-transform group-hover:scale-105 shrink-0 shadow-sm dark:shadow-md"
+                >
+                  <CheckCircle2 className="w-6 h-6" />
+                </motion.div>
+                <span className="mt-1.5 text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-white">Verify</span>
+                <span className="text-base sm:text-lg font-mono font-extrabold text-amber-600 dark:text-amber-400">{stats.qualified.toLocaleString()}</span>
+                <span className="text-xs font-medium text-[#64748B] dark:text-slate-400">Qualified</span>
+              </motion.div>
+
+              {/* Column 4: Outreach */}
+              <motion.div
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.35, delay: 0.24, ease: "easeOut" }}
+                whileHover={{ y: -2 }}
+                className="flex-1 flex flex-col items-center text-center gap-1 relative z-10 group cursor-pointer"
+              >
+                <motion.div
+                  animate={{ boxShadow: ["0 0 10px rgba(16,185,129,0.2)", "0 0 22px rgba(16,185,129,0.5)", "0 0 10px rgba(16,185,129,0.2)"] }}
+                  transition={{ duration: 3.5, repeat: Infinity, delay: 1.5, ease: "easeInOut" }}
+                  className="w-14 h-14 rounded-full bg-white dark:bg-[#0B0F17] border-2 border-emerald-400 flex items-center justify-center text-emerald-600 dark:text-emerald-400 transition-transform group-hover:scale-105 shrink-0 shadow-sm dark:shadow-md"
+                >
+                  <Zap className="w-6 h-6" />
+                </motion.div>
+                <span className="mt-1.5 text-xs sm:text-sm font-semibold text-[#0F172A] dark:text-white">Outreach</span>
+                <span className="text-base sm:text-lg font-mono font-extrabold text-emerald-600 dark:text-emerald-400">{stats.outreach.toLocaleString()}</span>
+                <span className="text-xs font-medium text-[#64748B] dark:text-slate-400">In Progress</span>
+              </motion.div>
+            </div>
+          </GlassCard>
+        </div>
+      </div>
+
+      {/* ── SECTION 4: TOP OPERATIONAL NEEDS & LIVE ACTIVITY ── */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-fade-in-up delay-500">
+        {/* Top Operational Needs Donut Chart */}
+        <div className="lg:col-span-6">
+          <GlassCard className="p-6 space-y-4 h-full flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+                <Activity className="w-4 h-4 text-cyan-500" />
+                <span>Top Operational Needs</span>
+              </h2>
+              <Link href="/analytics" className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline">
+                View full analytics →
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center">
+              <div className="h-48 relative flex items-center justify-center">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={donutData}
+                      cx="50%"
+                      cy="50%"
+                      innerRadius={55}
+                      outerRadius={80}
+                      paddingAngle={4}
+                      dataKey="value"
+                      stroke="var(--pie-stroke)"
+                      strokeWidth={1}
+                    >
+                      {donutData.map((entry, index) => (
+                        <Cell key={`cell-${index}`} fill={entry.color} />
+                      ))}
+                    </Pie>
+                    <Tooltip content={<ChartTooltip valueFormatter={(v) => `${v}%`} />} />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                  <span className="text-xl font-extrabold text-[var(--foreground)] font-mono">100%</span>
+                  <span className="text-[10px] text-[var(--foreground-secondary)] uppercase">Verified</span>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {donutData.map((item) => (
+                  <div key={item.name} className="flex items-center justify-between text-xs font-medium">
+                    <div className="flex items-center gap-2">
+                      <span className="w-3 h-3 rounded-full" style={{ backgroundColor: item.color }} />
+                      <span className="text-[var(--foreground-secondary)]">{item.name}</span>
+                    </div>
+                    <span className="font-mono font-bold text-[var(--foreground)]">{item.value}%</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </GlassCard>
+        </div>
+
+        {/* Live Activity Feed */}
+        <div className="lg:col-span-6">
+          <GlassCard className="p-6 space-y-4 h-full flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <h2 className="text-base font-bold text-[var(--foreground)] flex items-center gap-2">
+                <Activity className="w-4 h-4 text-cyan-500" />
+                <span>Live Activity Feed</span>
+              </h2>
+              <span className="text-xs font-bold text-[var(--foreground-secondary)]">Filter</span>
+            </div>
+
+            <div className="space-y-3">
+              {activityFeed.map((act) => {
+                const Icon = act.icon;
+                return (
+                  <div
+                    key={act.id}
+                    className="flex items-center justify-between p-2.5 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)] hover:border-cyan-500/30 transition-colors"
+                  >
+                    <div className="flex items-center gap-3">
+                      <div className={`w-8 h-8 rounded-lg bg-cyan-500/10 flex items-center justify-center ${act.color}`}>
+                        <Icon className="w-4 h-4" />
+                      </div>
+                      <span className="text-xs font-medium text-[var(--foreground)]">{act.title}</span>
+                    </div>
+                    <span className="text-[10px] text-[var(--foreground-secondary)] font-mono shrink-0">{act.time}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </GlassCard>
+        </div>
+      </div>
+    </div>
   );
 }

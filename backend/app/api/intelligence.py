@@ -8,8 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, status as http_sta
 from sqlalchemy.orm import Session
 
 from app.core.database import get_db
-from app.api.auth import get_current_user
-from app.models.user import User
+from app.api.auth import get_current_user, require_admin, check_lead_access
+from app.models.user import User, UserRole
 from app.models.company import Company
 from app.models.intelligence import (
     BusinessRequirement, DecisionMaker, Contact,
@@ -28,10 +28,12 @@ from app.services import intelligence_service as svc
 router = APIRouter()
 
 
-def _get_company_or_404(company_id: int, db: Session) -> Company:
+def _get_company_or_404(company_id: int, db: Session, current_user: Optional[User] = None) -> Company:
     company = db.query(Company).filter(Company.id == company_id).first()
     if not company:
         raise HTTPException(status_code=404, detail=f"Company {company_id} not found.")
+    if current_user:
+        check_lead_access(company, current_user, allow_unassigned=True)
     return company
 
 
@@ -45,7 +47,7 @@ def generate_requirement(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    company = _get_company_or_404(company_id, db)
+    company = _get_company_or_404(company_id, db, current_user)
     req = svc.generate_business_requirement(db, company)
     return req
 
@@ -53,7 +55,7 @@ def generate_requirement(
 @router.post("/generate-requirements-batch", response_model=BatchResult, tags=["Module 4 - Requirements"])
 def batch_generate_requirements(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
     result = svc.batch_generate_requirements(db)
     return result
@@ -71,6 +73,7 @@ def get_requirement(
 
 
 # ═══════════════════════════════════════════════════════════════
+# ═══════════════════════════════════════════════════════════════
 # MODULE 5 — Decision Makers
 # ═══════════════════════════════════════════════════════════════
 
@@ -80,7 +83,7 @@ def identify_decision_makers(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    company = _get_company_or_404(company_id, db)
+    company = _get_company_or_404(company_id, db, current_user)
     dms = svc.identify_decision_makers(db, company)
     return dms
 
@@ -88,7 +91,7 @@ def identify_decision_makers(
 @router.post("/identify-decision-makers-batch", response_model=BatchResult, tags=["Module 5 - Decision Makers"])
 def batch_identify_decision_makers(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
     result = svc.batch_identify_decision_makers(db)
     return result
@@ -101,7 +104,7 @@ def get_decision_makers(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _get_company_or_404(company_id, db)
+    _get_company_or_404(company_id, db, current_user)
     query = db.query(DecisionMaker).filter_by(company_id=company_id)
     if product:
         try:
@@ -122,7 +125,7 @@ def discover_contacts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    company = _get_company_or_404(company_id, db)
+    company = _get_company_or_404(company_id, db, current_user)
     contacts = svc.discover_contacts(db, company)
     return contacts
 
@@ -130,7 +133,7 @@ def discover_contacts(
 @router.post("/discover-contacts-batch", response_model=BatchResult, tags=["Module 6 - Contacts"])
 def batch_discover_contacts(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
     result = svc.batch_discover_contacts(db)
     return result
@@ -144,7 +147,7 @@ def get_contacts(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _get_company_or_404(company_id, db)
+    _get_company_or_404(company_id, db, current_user)
     query = db.query(Contact).filter_by(company_id=company_id)
     if dm_id:
         query = query.filter(Contact.decision_maker_id == dm_id)
@@ -167,6 +170,7 @@ def verify_contact(
     contact = db.query(Contact).filter(Contact.id == contact_id).first()
     if not contact:
         raise HTTPException(status_code=404, detail="Contact not found.")
+    _get_company_or_404(contact.company_id, db, current_user)
     contact.verification_status = payload.verification_status
     db.commit()
     db.refresh(contact)
@@ -177,7 +181,7 @@ def verify_contact(
 def delete_contact(
     contact_id: int,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
     contact = db.query(Contact).filter(Contact.id == contact_id).first()
     if not contact:
@@ -196,7 +200,7 @@ def qualify_lead(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    company = _get_company_or_404(company_id, db)
+    company = _get_company_or_404(company_id, db, current_user)
     qual = svc.qualify_lead(db, company)
     return qual
 
@@ -204,7 +208,7 @@ def qualify_lead(
 @router.post("/qualify-batch", response_model=BatchResult, tags=["Module 7 - Qualification"])
 def batch_qualify_leads(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
     result = svc.batch_qualify_leads(db)
     return result
@@ -216,7 +220,7 @@ def get_qualification(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _get_company_or_404(company_id, db)
+    _get_company_or_404(company_id, db, current_user)
     return db.query(LeadQualification).filter_by(company_id=company_id).first()
 
 
@@ -225,9 +229,9 @@ def override_qualification(
     company_id: int,
     payload: LeadQualificationOverride,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
-    _get_company_or_404(company_id, db)
+    _get_company_or_404(company_id, db, admin_user)
     qual = db.query(LeadQualification).filter_by(company_id=company_id).first()
     if not qual:
         raise HTTPException(status_code=404, detail="No qualification found. Run /qualify first.")
@@ -249,7 +253,7 @@ def score_lead(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    company = _get_company_or_404(company_id, db)
+    company = _get_company_or_404(company_id, db, current_user)
     ls = svc.score_lead(db, company)
     return ls
 
@@ -257,7 +261,7 @@ def score_lead(
 @router.post("/score-batch", response_model=BatchResult, tags=["Module 8 - Scoring"])
 def batch_score_leads(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
     result = svc.batch_score_leads(db)
     return result
@@ -269,7 +273,7 @@ def get_score(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _get_company_or_404(company_id, db)
+    _get_company_or_404(company_id, db, current_user)
     return db.query(LeadScore).filter_by(company_id=company_id).first()
 
 
@@ -291,7 +295,7 @@ def recommend_product(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    company = _get_company_or_404(company_id, db)
+    company = _get_company_or_404(company_id, db, current_user)
     rec = svc.recommend_product(db, company)
     return rec
 
@@ -299,7 +303,7 @@ def recommend_product(
 @router.post("/recommend-product-batch", response_model=BatchResult, tags=["Module 9 - Recommendation"])
 def batch_recommend_products(
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
     result = svc.batch_recommend_products(db)
     return result
@@ -311,7 +315,7 @@ def get_recommendation(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _get_company_or_404(company_id, db)
+    _get_company_or_404(company_id, db, current_user)
     return db.query(ProductRecommendation).filter_by(company_id=company_id).first()
 
 
@@ -320,9 +324,9 @@ def override_recommendation(
     company_id: int,
     payload: ProductRecommendationOverride,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
+    admin_user: User = Depends(require_admin),
 ):
-    _get_company_or_404(company_id, db)
+    _get_company_or_404(company_id, db, admin_user)
     rec = db.query(ProductRecommendation).filter_by(company_id=company_id).first()
     if not rec:
         raise HTTPException(status_code=404, detail="No recommendation found. Run /recommend-product first.")
@@ -345,7 +349,7 @@ def get_full_intelligence(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _get_company_or_404(company_id, db)
+    _get_company_or_404(company_id, db, current_user)
     return CompanyFullIntelligence(
         company_id=company_id,
         requirement=db.query(BusinessRequirement).filter_by(company_id=company_id).first(),
@@ -368,7 +372,7 @@ def run_full_pipeline(
     current_user: User = Depends(get_current_user),
 ):
     """Run all Phase 4 & 5 modules in order for a single company."""
-    company = _get_company_or_404(company_id, db)
+    company = _get_company_or_404(company_id, db, current_user)
     svc.generate_business_requirement(db, company)
     svc.identify_decision_makers(db, company)
     svc.discover_contacts(db, company)

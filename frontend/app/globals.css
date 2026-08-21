@@ -1,248 +1,410 @@
-@import "tailwindcss";
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
 
-@theme {
-  --radius-xs: 4px;
-  --radius-sm: 8px;
-  --radius-md: 12px;
-  --radius-lg: 16px;
-  --radius-xl: 20px;
-  --radius-2xl: 24px;
-  --radius-full: 9999px;
-
-  --color-bg: var(--color-bg);
-  --color-bg-secondary: var(--color-bg-secondary);
-  --color-bg-tertiary: var(--color-bg-tertiary);
-
-  --color-text-primary: var(--color-text-primary);
-  --color-text-muted: var(--color-text-muted);
-  --color-text-tertiary: var(--color-text-tertiary);
-  --color-text-disabled: var(--color-text-disabled);
-
-  --color-accent: var(--color-accent);
-  --color-accent-hover: var(--color-accent-hover);
-  --color-success: var(--color-success);
-  --color-warning: var(--color-warning);
-  --color-danger: var(--color-danger);
-
-  --color-glass-fill: var(--color-glass-fill);
-  --color-glass-border: var(--color-glass-border);
-  --color-glass-shadow: var(--color-glass-shadow);
-}
+/* ============================================================
+   MICRAFT AI — DESIGN SYSTEM
+   DARK MODE IS THE DEFAULT. Light mode is opt-in via .light class.
+   All text/background pairs meet WCAG AA (4.5:1 body, 3:1 large).
+   ============================================================ */
 
 @layer base {
-  :root {
-    /* ===== LIGHT MODE (Verified WCAG AAA 7:1+ Contrast) ===== */
-    --color-bg: #FFFFFF;
-    --color-bg-secondary: #F8F9FB;
-    --color-bg-tertiary: #F1F3F7;
+  /* ── DARK MODE (DEFAULT — applied to :root so SSR matches) ── */
+  :root,
+  .dark {
+    --background: #05070D;
+    --background-secondary: #0B0F17;
+    --foreground: #F5F7FA;
+    --foreground-secondary: #94A3B8;
+    --foreground-muted: #64748B;
+    --card: rgba(16, 22, 34, 0.65);
+    --card-border: rgba(255, 255, 255, 0.08);
+    --card-hover: rgba(255, 255, 255, 0.06);
+    --accent-cyan: #22D3EE;
+    --accent-glow: rgba(34, 211, 238, 0.35);
+    --accent-violet: #8B5CF6;
+    --accent-amber: #F59E0B;
+    --accent-emerald: #22C55E;
+    --accent-rose: #F43F5E;
+    --surface-elevated: rgba(255, 255, 255, 0.05);
+    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-strong: rgba(255, 255, 255, 0.15);
 
-    --color-text-primary: #0D1117;     /* High contrast dark text */
-    --color-text-muted: #424242;       /* 5.2:1+ contrast */
-    --color-text-tertiary: #616161;    /* 4.5:1+ contrast */
-    --color-text-disabled: #9E9E9E;
+    /* Chart tokens */
+    --chart-grid: rgba(255, 255, 255, 0.06);
+    --chart-text: #94A3B8;
+    --chart-tooltip-bg: #0B0F17;
+    --chart-tooltip-border: rgba(255, 255, 255, 0.15);
+    --chart-tooltip-text: #F5F7FA;
+    --pie-stroke: #0B0F17;
 
-    --color-accent: #88D20C;
-    --color-accent-hover: #7abe08;
-    --color-success: #1B8D42;
-    --color-warning: #D97706;
-    --color-danger: #C62C2C;
+    /* Sparkline strokes */
+    --sparkline-cyan: #22D3EE;
+    --sparkline-amber: #F59E0B;
+    --sparkline-emerald: #22C55E;
+    --sparkline-violet: #8B5CF6;
 
-    --color-glass-fill: #FFFFFF;
-    --color-glass-border: #E2E8F0;
-    --color-glass-shadow: rgba(0, 0, 0, 0.06);
+    /* Badge tokens */
+    --badge-mes-bg: rgba(139, 92, 246, 0.15);
+    --badge-mes-text: #C4B5FD;
+    --badge-mes-border: rgba(139, 92, 246, 0.35);
 
-    --color-overdue-bg: #FEE2E2;
-    --color-overdue-text: #C62C2C;
-    --color-upcoming-bg: #DBEAFE;
-    --color-upcoming-text: #1E40AF;
-    --color-completed-bg: #DCFCE7;
-    --color-completed-text: #166534;
+    --badge-dms-bg: rgba(245, 158, 11, 0.15);
+    --badge-dms-text: #FDE68A;
+    --badge-dms-border: rgba(245, 158, 11, 0.35);
 
-    --background: #FFFFFF;
-    --foreground: #0D1117;
-    --muted-foreground: #424242;
+    --badge-courier-bg: rgba(34, 197, 94, 0.15);
+    --badge-courier-text: #86EFAC;
+    --badge-courier-border: rgba(34, 197, 94, 0.35);
+
+    --badge-multiple-bg: rgba(34, 211, 238, 0.15);
+    --badge-multiple-text: #A5F3FC;
+    --badge-multiple-border: rgba(34, 211, 238, 0.35);
+
+    --badge-neutral-bg: rgba(148, 163, 184, 0.15);
+    --badge-neutral-text: #CBD5E1;
+    --badge-neutral-border: rgba(148, 163, 184, 0.35);
   }
 
-  html.dark {
-    /* ===== DARK MODE (Enhanced Contrast) ===== */
-    --color-bg: #0F1420;
-    --color-bg-secondary: #1A1F35;
-    --color-bg-tertiary: #252B45;
+  /* ── LIGHT MODE (FULL INDEPENDENT PALETTE) ─────────────────── */
+  .light {
+    --background: #F8FAFC;
+    --background-secondary: #F1F5F9;
+    --foreground: #0F172A;
+    --foreground-secondary: #475569;
+    --foreground-muted: #64748B;
+    --card: #FFFFFF;
+    --card-border: #E2E8F0;
+    --card-hover: rgba(0, 0, 0, 0.03);
+    --accent-cyan: #0891B2;
+    --accent-glow: rgba(8, 145, 178, 0.20);
+    --accent-violet: #6D28D9;
+    --accent-amber: #D97706;
+    --accent-emerald: #059669;
+    --accent-rose: #E11D48;
+    --surface-elevated: #F1F5F9;
+    --border-subtle: #E2E8F0;
+    --border-strong: #CBD5E1;
 
-    --color-text-primary: #F5F6FA;
-    --color-text-muted: #C4C9D4;      /* Verified 6:1 contrast */
-    --color-text-tertiary: #9098A8;
-    --color-text-disabled: #6B7588;
+    /* Chart tokens */
+    --chart-grid: #E2E8F0;
+    --chart-text: #475569;
+    --chart-tooltip-bg: #FFFFFF;
+    --chart-tooltip-border: #E2E8F0;
+    --chart-tooltip-text: #0F172A;
+    --pie-stroke: #FFFFFF;
 
-    --color-accent: #88D20C;
-    --color-accent-hover: #7abe08;
-    --color-success: #34D399;
-    --color-warning: #FBBF24;
-    --color-danger: #F87171;
+    /* Sparkline strokes */
+    --sparkline-cyan: #0891B2;
+    --sparkline-amber: #D97706;
+    --sparkline-emerald: #059669;
+    --sparkline-violet: #6D28D9;
 
-    --color-glass-fill: rgba(255, 255, 255, 0.06);
-    --color-glass-border: rgba(255, 255, 255, 0.14);
-    --color-glass-shadow: rgba(0, 0, 0, 0.3);
+    /* Badge tokens (solid tinted BG + dark text) */
+    --badge-mes-bg: #EEF2FF;
+    --badge-mes-text: #4338CA;
+    --badge-mes-border: #C7D2FE;
 
-    --color-overdue-bg: rgba(248, 113, 113, 0.12);
-    --color-overdue-text: #FECACA;
-    --color-upcoming-bg: rgba(96, 165, 250, 0.12);
-    --color-upcoming-text: #93C5FD;
-    --color-completed-bg: rgba(52, 211, 153, 0.12);
-    --color-completed-text: #6EE7B7;
+    --badge-dms-bg: #FFFBEB;
+    --badge-dms-text: #B45309;
+    --badge-dms-border: #FDE68A;
 
-    --background: #0F1420;
-    --foreground: #F5F6FA;
-    --muted-foreground: #C4C9D4;
+    --badge-courier-bg: #ECFDF5;
+    --badge-courier-text: #047857;
+    --badge-courier-border: #A7F3D0;
+
+    --badge-multiple-bg: #ECFEFF;
+    --badge-multiple-text: #0891B2;
+    --badge-multiple-border: #A5F3FC;
+
+    --badge-neutral-bg: #F1F5F9;
+    --badge-neutral-text: #334155;
+    --badge-neutral-border: #CBD5E1;
+  }
+
+  html {
+    color-scheme: dark;
+  }
+
+  .light {
+    color-scheme: light;
+  }
+
+  body {
+    color: var(--foreground);
+    background-color: var(--background);
+    background-image: radial-gradient(ellipse at 50% 0%, #0D1527 0%, #05070D 70%);
+    font-family: var(--font-sans), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+    overflow-x: hidden;
+    min-height: 100vh;
+    transition: background-color 0.3s ease, color 0.3s ease;
+  }
+
+  .light body,
+  .light {
+    background-image: radial-gradient(ellipse at 50% 0%, #F1F5F9 0%, #F8FAFC 70%);
+    background-color: var(--background);
   }
 }
 
-/* ─── BASE TYPOGRAPHY & SMOOTH PERFORMANCE ─── */
-body {
-  background-color: var(--color-bg);
-  color: var(--color-text-primary);
-  font-family: var(--font-outfit), 'Outfit', system-ui, -apple-system, sans-serif;
-  min-height: 100vh;
-  overflow-x: hidden;
-  line-height: 1.5;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  transition: background-color 0.3s ease, color 0.3s ease;
+/* ============================================================
+   GLASS PANEL SYSTEM
+   ============================================================ */
+
+.glass-panel {
+  background: var(--card);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  border: 1px solid var(--card-border);
+  border-radius: 20px;
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  transition: transform 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              box-shadow 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              border-color 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              background-color 0.25s ease;
 }
 
-h1, h2, h3, h4, h5, h6 {
-  font-family: var(--font-space-grotesk), 'Space Grotesk', system-ui, -apple-system, sans-serif;
+.light .glass-panel {
+  background: #FFFFFF;
+  border-color: #E2E8F0;
+  box-shadow: 0 1px 3px rgba(0,0,0,0.06), 0 1px 2px rgba(0,0,0,0.04);
+}
+
+.glass-panel-interactive {
+  position: relative;
+  cursor: pointer;
+}
+
+.glass-panel-interactive:hover {
+  transform: translateY(-4px) scale(1.01);
+  box-shadow: 0 20px 44px -10px rgba(0, 0, 0, 0.55),
+              0 0 24px rgba(34, 211, 238, 0.18);
+  border-color: rgba(34, 211, 238, 0.30);
+}
+
+.light .glass-panel-interactive:hover {
+  box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.08), 0 8px 10px -6px rgba(0, 0, 0, 0.04);
+  border-color: #CBD5E1;
+}
+
+/* ============================================================
+   DATA TABLE — HIGH CONTRAST IN BOTH THEMES
+   ============================================================ */
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.data-table thead tr {
+  background: var(--surface-elevated);
+  border-bottom: 1px solid var(--card-border);
+}
+
+.data-table thead th {
+  color: var(--foreground-secondary);
+  font-size: 10px;
   font-weight: 700;
-  letter-spacing: -0.02em;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  padding: 10px 14px;
+  white-space: nowrap;
 }
 
-/* Contrast Helper Utilities */
-.text-text-primary { color: var(--color-text-primary); }
-.text-text-muted { color: var(--color-text-muted); }
-.text-text-tertiary { color: var(--color-text-tertiary); }
-.text-text-disabled { color: var(--color-text-disabled); }
-
-.bg-glass-fill { background-color: var(--color-glass-fill); }
-.border-glass-border { border-color: var(--color-glass-border); }
-
-/* ─── GPU HARDWARE ACCELERATED GLASS CARDS (NO FLUTTER) ─── */
-.glass-card {
-  background: var(--color-glass-fill);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid var(--color-glass-border);
-  border-radius: 16px;
-  box-shadow: 0 4px 20px 0 var(--color-glass-shadow);
-  transform: translateZ(0);
-  will-change: transform;
-  transition: transform 0.25s cubic-bezier(0.23, 1, 0.32, 1), box-shadow 0.25s cubic-bezier(0.23, 1, 0.32, 1), border-color 0.2s ease;
+.data-table tbody tr {
+  border-bottom: 1px solid var(--card-border);
+  transition: background 0.15s ease;
 }
 
-html.dark .glass-card {
-  background: rgba(255, 255, 255, 0.06);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+.data-table tbody tr:hover {
+  background: var(--surface-elevated);
 }
 
-.card-hover {
-  transform: translateZ(0);
-  will-change: transform;
-}
-
-.card-hover:hover {
-  transform: translateY(-4px) translateZ(0);
-  box-shadow: 0 20px 40px -10px rgba(136, 210, 12, 0.22);
-  border-color: rgba(136, 210, 12, 0.4);
-}
-
-/* ─── PART 8: SECTION SPACING & CONTAINMENT (NO SECTION OVERLAP) ─── */
-.section {
-  padding-top: 1.5rem;
-  padding-bottom: 1.5rem;
-  padding-left: 1rem;
-  padding-right: 1rem;
-  max-width: 1280px;
-  margin: 0 auto;
-  border-bottom: 1px solid var(--color-glass-border);
-}
-
-@media (min-width: 640px) {
-  .section {
-    padding-top: 2rem;
-    padding-bottom: 2rem;
-    padding-left: 1.5rem;
-    padding-right: 1.5rem;
-  }
-}
-
-@media (min-width: 1024px) {
-  .section {
-    padding-top: 3rem;
-    padding-bottom: 3rem;
-    padding-left: 2rem;
-    padding-right: 2rem;
-  }
-}
-
-.section:last-child {
+.data-table tbody tr:last-child {
   border-bottom: none;
 }
 
-.task-card {
-  border-radius: 16px;
-  padding: 1.5rem;
-  background-color: var(--color-glass-fill);
-  border: 1px solid var(--color-glass-border);
-  margin-bottom: 1rem;
+.data-table tbody td {
+  color: var(--foreground);
+  padding: 12px 14px;
+  font-size: 12px;
 }
 
-@media (max-width: 640px) {
-  .task-card {
-    margin-bottom: 1.25rem;
-  }
+/* ============================================================
+   GLOW ACCENTS
+   ============================================================ */
+
+.glow-cyan    { box-shadow: 0 0 24px rgba(34, 211, 238, 0.35); }
+.glow-violet  { box-shadow: 0 0 24px rgba(139, 92, 246, 0.35); }
+.glow-amber   { box-shadow: 0 0 24px rgba(245, 158, 11, 0.35); }
+.glow-emerald { box-shadow: 0 0 24px rgba(34, 197, 94, 0.35); }
+.glow-rose    { box-shadow: 0 0 24px rgba(244, 63, 94, 0.35); }
+
+/* ============================================================
+   FLOWING BEAM / PIPELINE ANIMATION
+   ============================================================ */
+
+.flowing-beam {
+  background: linear-gradient(90deg, #22D3EE, #8B5CF6, #F59E0B, #22C55E, #22D3EE);
+  background-size: 300% 100%;
+  animation: flowBeam 3s linear infinite;
 }
 
-/* ─── ANIMATED GRADIENT AMBIENT MESH ─── */
-.animated-gradient-bg {
-  background: radial-gradient(circle at 15% 15%, rgba(136, 210, 12, 0.06) 0%, transparent 40%),
-              radial-gradient(circle at 85% 20%, rgba(0, 217, 255, 0.06) 0%, transparent 40%),
-              radial-gradient(circle at 50% 80%, rgba(139, 92, 246, 0.06) 0%, transparent 45%),
-              var(--color-bg);
-  background-attachment: fixed;
+@keyframes flowBeam {
+  0%   { background-position: 0% 50%; }
+  100% { background-position: 300% 50%; }
 }
 
-html.dark .animated-gradient-bg {
-  background: radial-gradient(circle at 15% 15%, rgba(136, 210, 12, 0.12) 0%, transparent 45%),
-              radial-gradient(circle at 85% 20%, rgba(0, 217, 255, 0.10) 0%, transparent 45%),
-              radial-gradient(circle at 50% 80%, rgba(139, 92, 246, 0.10) 0%, transparent 50%),
-              #0F1420 !important;
-  background-attachment: fixed !important;
+/* ============================================================
+   PULSING DOT
+   ============================================================ */
+
+.pulsing-dot {
+  position: relative;
 }
 
-/* ─── CUSTOM SCROLLBARS ─── */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-::-webkit-scrollbar-track {
-  background: rgba(0, 0, 0, 0.05);
-}
-html.dark ::-webkit-scrollbar-track {
-  background: rgba(15, 20, 32, 0.8);
-}
-::-webkit-scrollbar-thumb {
-  background: rgba(136, 210, 12, 0.4);
+.pulsing-dot::before {
+  content: '';
+  position: absolute;
+  inset: -3px;
   border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(136, 210, 12, 0.8);
+  background: currentColor;
+  opacity: 0.4;
+  animation: pulseRing 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
 }
 
-/* ─── REDUCED MOTION SUPPORT ─── */
+@keyframes pulseRing {
+  0%   { transform: scale(0.95); opacity: 0.7; }
+  50%  { transform: scale(1.6);  opacity: 0; }
+  100% { transform: scale(0.95); opacity: 0; }
+}
+
+/* ============================================================
+   ENTRY / FADE-IN ANIMATIONS
+   ============================================================ */
+
+@keyframes fadeInUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes scaleIn {
+  from { opacity: 0; transform: scale(0.94); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.animate-fade-in-up  { animation: fadeInUp 0.45s cubic-bezier(0.16, 1, 0.3, 1) both; }
+.animate-fade-in     { animation: fadeIn   0.35s ease both; }
+.animate-scale-in    { animation: scaleIn  0.35s cubic-bezier(0.16, 1, 0.3, 1) both; }
+
+/* Stagger delay utilities */
+.delay-50  { animation-delay: 50ms; }
+.delay-100 { animation-delay: 100ms; }
+.delay-150 { animation-delay: 150ms; }
+.delay-200 { animation-delay: 200ms; }
+.delay-300 { animation-delay: 300ms; }
+.delay-400 { animation-delay: 400ms; }
+.delay-500 { animation-delay: 500ms; }
+
+/* ============================================================
+   REDUCED MOTION — RESPECT USER PREFERENCE
+   ============================================================ */
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* ============================================================
+   CUSTOM SCROLLBARS
+   ============================================================ */
+
+::-webkit-scrollbar       { width: 5px; height: 5px; }
+::-webkit-scrollbar-track { background: rgba(255, 255, 255, 0.03); }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.12); border-radius: 9999px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(34, 211, 238, 0.4); }
+
+.light ::-webkit-scrollbar-track { background: rgba(0, 0, 0, 0.03); }
+.light ::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.15); }
+
+/* ============================================================
+   SELECTION
+   ============================================================ */
+
+::selection {
+  background: rgba(34, 211, 238, 0.25);
+  color: #22D3EE;
+}
+
+/* ============================================================
+   RECHARTS OVERRIDES
+   ============================================================ */
+
+.recharts-default-tooltip {
+  background: var(--chart-tooltip-bg) !important;
+  border: 1px solid var(--chart-tooltip-border) !important;
+  border-radius: 12px !important;
+  color: var(--chart-tooltip-text) !important;
+  box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.1) !important;
+}
+
+.light .recharts-default-tooltip {
+  background: #FFFFFF !important;
+  border: 1px solid #E2E8F0 !important;
+  color: #0F172A !important;
+  box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1), 0 4px 6px -4px rgba(0,0,0,0.05) !important;
+}
+
+.recharts-tooltip-label,
+.recharts-tooltip-item,
+.recharts-tooltip-item-name,
+.recharts-tooltip-item-value {
+  color: inherit !important;
+}
+
+/* ============================================================
+   GLASS-CARD SHIMMER — Loading skeleton sweep animation
+   Used by all route-level loading.tsx files.
+   ============================================================ */
+
+@keyframes shimmerSweep {
+  0%   { transform: translateX(-100%); }
+  100% { transform: translateX(200%); }
+}
+
+.shimmer-sweep {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.06) 40%,
+    rgba(255, 255, 255, 0.12) 50%,
+    rgba(255, 255, 255, 0.06) 60%,
+    transparent 100%
+  );
+  animation: shimmerSweep 1.6s ease-in-out infinite;
+}
+
+.light .shimmer-sweep {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(0, 0, 0, 0.04) 40%,
+    rgba(0, 0, 0, 0.08) 50%,
+    rgba(0, 0, 0, 0.04) 60%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .shimmer-sweep { animation: none; }
 }

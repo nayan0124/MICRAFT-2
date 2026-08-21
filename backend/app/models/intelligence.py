@@ -2,7 +2,7 @@ import enum
 from datetime import datetime
 from sqlalchemy import (
     Column, Integer, String, Text, Float, DateTime,
-    Enum, JSON, Boolean, ForeignKey, event
+    Enum, JSON, Boolean, ForeignKey, Index, event
 )
 from sqlalchemy.orm import relationship, validates
 from app.core.database import Base
@@ -51,6 +51,9 @@ class BusinessRequirement(Base):
     recommended_product = Column(Enum(ProductOpportunityEnum), nullable=False)
     ai_reasoning = Column(Text, nullable=True)
     confidence = Column(Integer, default=75, nullable=False)  # 0-100
+    # Tracks whether this record was produced by the real LLM path or rule-based fallback.
+    # "llm" = actual LLM API response. "rule_based" = deterministic template fallback.
+    generation_method = Column(String, default="rule_based", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -64,7 +67,7 @@ class DecisionMaker(Base):
     company_id = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
     product_category = Column(Enum(ProductOpportunityEnum), nullable=False)
     name = Column(String, nullable=True)  # LLM-generated or discovered
-    title = Column(String, nullable=False)
+    title = Column(String, nullable=False)  # Maps to decision_maker_designation in Module 5
     department = Column(String, nullable=True)
     rank = Column(Integer, default=3, nullable=False)  # 1 = most influential
     reasoning = Column(Text, nullable=True)
@@ -73,10 +76,20 @@ class DecisionMaker(Base):
     # Linked contacts
     contacts = relationship("Contact", back_populates="decision_maker", cascade="all, delete-orphan")
 
+    # Module 5 query support: "Show Plant Heads of automotive companies in Maharashtra"
+    __table_args__ = (
+        Index("ix_decision_maker_title", "title"),
+    )
+
 
 # ─── Module 6: Contact ────────────────────────────────────────────────────────
 
 class Contact(Base):
+    """
+    Module 6: Public contact data only.
+    source_url and date_discovered are MANDATORY fields per Module 6 data compliance.
+    Personal email domains are rejected at the ORM validation layer.
+    """
     __tablename__ = "contacts"
 
     id = Column(Integer, primary_key=True, index=True)
@@ -89,31 +102,53 @@ class Contact(Base):
     phone_public = Column(String, nullable=True)
     linkedin_url = Column(String, nullable=True)
     source = Column(Enum(ContactSource), default=ContactSource.MANUAL, nullable=False)
-    source_url = Column(String, nullable=True)
+    # Module 6: source_url is MANDATORY — where was this contact data found publicly?
+    source_url = Column(String, nullable=False)
     verification_status = Column(
         Enum(VerificationStatus), default=VerificationStatus.UNVERIFIED, nullable=False
     )
     is_public_data = Column(Boolean, default=True, nullable=False)
-    date_discovered = Column(DateTime, default=datetime.utcnow)
+    # Module 6: date_discovered is MANDATORY — when was this data collected?
+    date_discovered = Column(DateTime, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     decision_maker = relationship("DecisionMaker", back_populates="contacts")
 
     @validates("is_public_data")
     def validate_public_data(self, key, value):
+        """Contact must be public data — private/scraped-without-consent data is rejected."""
         if not value:
-            raise ValueError("Contact must be public data only (is_public_data=True is mandatory).")
+            raise ValueError(
+                "Contact must be public data only (is_public_data=True is mandatory per Module 6)."
+            )
         return value
 
     @validates("email_public")
     def validate_email(self, key, email):
+        """Reject personal consumer email domains — only business/professional emails allowed."""
         if email:
-            private_domains = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com",
-                               "icloud.com", "protonmail.com", "rediffmail.com", "live.com"]
+            private_domains = {
+                "gmail.com", "yahoo.com", "hotmail.com", "outlook.com",
+                "icloud.com", "protonmail.com", "rediffmail.com", "live.com",
+                "aol.com", "mail.com", "zohomail.com", "yandex.com",
+            }
             domain = email.split("@")[-1].lower() if "@" in email else ""
             if domain in private_domains:
-                raise ValueError(f"Private personal email '{email}' rejected. Only public business emails allowed.")
+                raise ValueError(
+                    f"Personal email domain '{domain}' rejected. "
+                    f"Only publicly listed business emails are permitted (Module 6 compliance)."
+                )
         return email
+
+    @validates("source_url")
+    def validate_source_url(self, key, url):
+        """source_url is mandatory — must record where the public data was sourced from."""
+        if not url or not url.strip():
+            raise ValueError(
+                "source_url is required for every Contact record (Module 6 compliance). "
+                "Provide the public URL where this contact information was found."
+            )
+        return url.strip()
 
 
 # ─── Module 7: Lead Qualification ────────────────────────────────────────────
@@ -125,6 +160,8 @@ class LeadQualification(Base):
     company_id = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     status = Column(Enum(QualificationStatus), nullable=False)
     reasoning = Column(Text, nullable=True)
+    # "llm" = actual LLM API response. "rule_based" = deterministic fallback.
+    generation_method = Column(String, default="rule_based", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -139,6 +176,8 @@ class LeadScore(Base):
     overall_score = Column(Integer, nullable=False)  # 0-100
     # JSON with 10 factors, each 0-100
     factors = Column(JSON, nullable=False, default=dict)
+    # "llm" = actual LLM API response. "rule_based" = deterministic fallback.
+    generation_method = Column(String, default="rule_based", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
@@ -155,5 +194,7 @@ class ProductRecommendation(Base):
     reasoning = Column(Text, nullable=True)
     # JSON array: [{"product": "DMS", "match_score": 42, "why": "..."}]
     alternative_products = Column(JSON, nullable=True, default=list)
+    # "llm" = actual LLM API response. "rule_based" = deterministic fallback.
+    generation_method = Column(String, default="rule_based", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

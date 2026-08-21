@@ -18,27 +18,31 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setMounted(true);
-    const storedTheme = localStorage.getItem("micraft-theme") as Theme | null;
-    const systemPrefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-    const initialTheme = storedTheme || (systemPrefersDark ? "dark" : "light");
-
-    setThemeState(initialTheme);
-    applyThemeClass(initialTheme);
+    const savedTheme = localStorage.getItem("micraft_theme") as Theme | null;
+    if (savedTheme === "light" || savedTheme === "dark") {
+      setThemeState(savedTheme);
+      applyTheme(savedTheme);
+    } else {
+      setThemeState("dark");
+      applyTheme("dark");
+    }
   }, []);
 
-  const applyThemeClass = (newTheme: Theme) => {
+  const applyTheme = (newTheme: Theme) => {
     const root = document.documentElement;
     if (newTheme === "dark") {
       root.classList.add("dark");
+      root.classList.remove("light");
     } else {
       root.classList.remove("dark");
+      root.classList.add("light");
     }
   };
 
   const setTheme = (newTheme: Theme) => {
     setThemeState(newTheme);
-    localStorage.setItem("micraft-theme", newTheme);
-    applyThemeClass(newTheme);
+    localStorage.setItem("micraft_theme", newTheme);
+    applyTheme(newTheme);
   };
 
   const toggleTheme = () => {
@@ -48,7 +52,6 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
-      {/* Mounted check avoids hydration mismatches */}
       {children}
     </ThemeContext.Provider>
   );
@@ -61,3 +64,4 @@ export function useTheme() {
   }
   return context;
 }
+

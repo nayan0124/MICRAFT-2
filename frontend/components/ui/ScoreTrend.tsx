@@ -16,10 +16,10 @@ interface ScoreTrendProps {
 
 export function ScoreTrend({ stats }: ScoreTrendProps) {
   const buckets = [
-    { label: "0-25 (Cold)", count: stats.bucket_0_25, color: "#F87171" },
-    { label: "26-50 (Moderate)", count: stats.bucket_26_50, color: "#FBBF24" },
-    { label: "51-75 (Warm)", count: stats.bucket_51_75, color: "#38BDF8" },
-    { label: "76-100 (Hot)", count: stats.bucket_76_100, color: "#88D20C" },
+    { label: "0-25 (Cold)", count: stats.bucket_0_25, color: "#B85C5C" },
+    { label: "26-50 (Moderate)", count: stats.bucket_26_50, color: "#D4A574" },
+    { label: "51-75 (Warm)", count: stats.bucket_51_75, color: "#A8B86D" },
+    { label: "76-100 (Hot)", count: stats.bucket_76_100, color: "#D99E9B" },
   ];
 
   const maxCount = Math.max(...buckets.map(b => b.count), 1);

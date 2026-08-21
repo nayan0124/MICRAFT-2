@@ -17,6 +17,7 @@ class BusinessRequirementOut(BaseModel):
     recommended_product: ProductOpportunityEnum
     ai_reasoning: Optional[str] = None
     confidence: int
+    generation_method: str = "rule_based"
     created_at: datetime
 
     model_config = {"from_attributes": True}
@@ -79,6 +80,7 @@ class LeadQualificationOut(BaseModel):
     company_id: int
     status: QualificationStatus
     reasoning: Optional[str] = None
+    generation_method: str = "rule_based"
     created_at: datetime
     updated_at: datetime
 
@@ -110,6 +112,7 @@ class LeadScoreOut(BaseModel):
     company_id: int
     overall_score: int
     factors: dict
+    generation_method: str = "rule_based"
     created_at: datetime
     updated_at: datetime
 
@@ -140,6 +143,7 @@ class ProductRecommendationOut(BaseModel):
     match_score: int
     reasoning: Optional[str] = None
     alternative_products: Optional[List[dict]] = None
+    generation_method: str = "rule_based"
     created_at: datetime
     updated_at: datetime
 

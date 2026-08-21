@@ -22,10 +22,10 @@ interface DecisionMakerStackProps {
 }
 
 const PRODUCT_ACCENT: Record<string, string> = {
-  MES: "#88D20C",
-  DMS: "#00D9FF",
-  COURIER: "#FBBF24",
-  MULTIPLE: "#A78BFA",
+  MES: "#8B5CF6",
+  DMS: "#F59E0B",
+  COURIER: "#10B981",
+  MULTIPLE: "#06B6D4",
 };
 
 function SkeletonStack() {

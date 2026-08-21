@@ -10,13 +10,14 @@ interface RequirementCardProps {
   aiReasoning?: string;
   confidence: number;
   loading?: boolean;
+  generationMethod?: string;
 }
 
 const PRODUCT_COLORS: Record<string, { bg: string; text: string; border: string }> = {
-  MES:     { bg: "bg-[#88D20C]/15",  text: "text-[#88D20C]",  border: "border-[#88D20C]/30" },
-  DMS:     { bg: "bg-[#00D9FF]/15",  text: "text-[#00D9FF]",  border: "border-[#00D9FF]/30" },
-  COURIER: { bg: "bg-amber-500/15",  text: "text-amber-400",   border: "border-amber-500/30" },
-  MULTIPLE:{ bg: "bg-purple-500/15", text: "text-purple-400",  border: "border-purple-500/30" },
+  MES:     { bg: "bg-purple-500/15 dark:bg-purple-500/20",  text: "text-purple-600 dark:text-purple-300",  border: "border-purple-500/30" },
+  DMS:     { bg: "bg-amber-500/15 dark:bg-amber-500/20",   text: "text-amber-600 dark:text-amber-300",   border: "border-amber-500/30" },
+  COURIER: { bg: "bg-emerald-500/15 dark:bg-emerald-500/20", text: "text-emerald-600 dark:text-emerald-300", border: "border-emerald-500/30" },
+  MULTIPLE:{ bg: "bg-cyan-500/15 dark:bg-cyan-500/20",    text: "text-cyan-600 dark:text-cyan-300",    border: "border-cyan-500/30" },
 };
 
 function ConfidenceArc({ confidence }: { confidence: number }) {
@@ -26,7 +27,7 @@ function ConfidenceArc({ confidence }: { confidence: number }) {
   const circ = 2 * Math.PI * r;
   const pct = Math.min(100, Math.max(0, confidence));
   const dashOffset = circ - (circ * pct) / 100;
-  const color = pct >= 70 ? "#88D20C" : pct >= 40 ? "#FBBF24" : "#F87171";
+  const color = pct >= 70 ? "#10B981" : pct >= 40 ? "#F59E0B" : "#F43F5E";
 
   return (
     <div className="relative flex-shrink-0" style={{ width: size, height: size }}>
@@ -66,13 +67,14 @@ function SkeletonRequirement() {
 
 export function RequirementCard({
   productOpportunity, recommendedProduct, requirementText,
-  aiReasoning, confidence, loading = false,
+  aiReasoning, confidence, loading = false, generationMethod,
 }: RequirementCardProps) {
   const [expanded, setExpanded] = useState(false);
 
   if (loading) return <SkeletonRequirement />;
 
   const colors = PRODUCT_COLORS[recommendedProduct] || PRODUCT_COLORS["MES"];
+  const isRuleBased = generationMethod === "rule_based";
 
   return (
     <motion.div
@@ -84,11 +86,16 @@ export function RequirementCard({
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5">
-          <div className="flex items-center gap-2">
-            <Sparkles className="w-4 h-4 text-[#88D20C]" />
-            <span className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">
+          <div className="flex items-center gap-2 flex-wrap">
+            <Sparkles className="w-4 h-4 text-cyan-400" />
+            <span className="text-xs font-extrabold text-[var(--foreground-secondary)] uppercase tracking-wider">
               Business Requirement
             </span>
+            {isRuleBased && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+                ⚠ Rule-based estimate
+              </span>
+            )}
           </div>
           <span className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black border ${colors.bg} ${colors.text} ${colors.border}`}>
             <Zap className="w-3 h-3" />
@@ -99,7 +106,7 @@ export function RequirementCard({
       </div>
 
       {/* Requirement Text */}
-      <p className="text-sm text-foreground font-semibold leading-relaxed border-l-2 border-[#88D20C]/50 pl-3">
+      <p className="text-sm text-foreground font-semibold leading-relaxed border-l-2 border-cyan-500/50 pl-3">
         "{requirementText}"
       </p>
 
@@ -108,7 +115,7 @@ export function RequirementCard({
         <div>
           <button
             onClick={() => setExpanded(!expanded)}
-            className="flex items-center gap-1.5 text-xs font-extrabold text-[#88D20C] hover:text-[#7abe08] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
           >
             {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             {expanded ? "Hide" : "Show"} AI Reasoning

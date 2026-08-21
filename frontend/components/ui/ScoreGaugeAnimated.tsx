@@ -1,5 +1,5 @@
 "use client";
-import React, { useEffect, useRef } from "react";
+import React from "react";
 import { motion } from "framer-motion";
 
 interface ScoreGaugeAnimatedProps {
@@ -11,9 +11,9 @@ interface ScoreGaugeAnimatedProps {
 }
 
 function getColor(score: number) {
-  if (score >= 70) return "#88D20C";
-  if (score >= 45) return "#FBBF24";
-  return "#F87171";
+  if (score >= 67) return "#A8B86D"; /* Sage Green */
+  if (score >= 34) return "#D4A574"; /* Warm Tan */
+  return "#B85C5C";                  /* Warm Red */
 }
 
 function getGrade(score: number) {
@@ -33,7 +33,6 @@ export function ScoreGaugeAnimated({
 }: ScoreGaugeAnimatedProps) {
   const r = (size - strokeWidth) / 2;
   const circ = 2 * Math.PI * r;
-  // Gauge spans 270 degrees (from 135 to 405)
   const gaugeArc = circ * 0.75;
   const pct = Math.min(100, Math.max(0, score));
   const filled = (pct / 100) * gaugeArc;
@@ -45,29 +44,38 @@ export function ScoreGaugeAnimated({
     <div className="flex flex-col items-center gap-1">
       <div className="relative" style={{ width: size, height: size }}>
         <svg width={size} height={size}>
+          {/* Gradient Definition */}
+          <defs>
+            <linearGradient id="scoreWarmGradient" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#B85C5C" />
+              <stop offset="50%" stopColor="#D4A574" />
+              <stop offset="100%" stopColor="#A8B86D" />
+            </linearGradient>
+          </defs>
+
           {/* Track */}
           <circle
             cx={size / 2} cy={size / 2} r={r}
             fill="none"
-            stroke="rgba(255,255,255,0.07)"
+            stroke="rgba(193, 122, 107, 0.15)"
             strokeWidth={strokeWidth}
             strokeDasharray={`${gaugeArc} ${circ - gaugeArc}`}
             strokeDashoffset={-(circ * 0.125)}
             strokeLinecap="round"
           />
-          {/* Value arc */}
+          {/* Animated Value Arc */}
           <motion.circle
             cx={size / 2} cy={size / 2} r={r}
             fill="none"
-            stroke={color}
+            stroke="url(#scoreWarmGradient)"
             strokeWidth={strokeWidth}
             strokeDasharray={`${gaugeArc} ${circ - gaugeArc}`}
             strokeDashoffset={-(circ * 0.125) + dashOffset}
             strokeLinecap="round"
             initial={{ strokeDashoffset: -(circ * 0.125) + gaugeArc }}
             animate={{ strokeDashoffset: -(circ * 0.125) + dashOffset }}
-            transition={{ duration: 0.9, ease: "easeOut" }}
-            filter={`drop-shadow(0 0 6px ${color}66)`}
+            transition={{ duration: 1.1, ease: [0.23, 1, 0.32, 1] }}
+            filter={`drop-shadow(0 0 10px ${color}66)`}
           />
         </svg>
         {/* Center text */}
@@ -81,12 +89,12 @@ export function ScoreGaugeAnimated({
           >
             {pct}
           </motion.span>
-          <span className="text-[10px] font-extrabold text-muted-foreground">/100</span>
+          <span className="text-[10px] font-extrabold text-[var(--color-text-muted)]">/100</span>
           <span className="text-xs font-black mt-0.5" style={{ color }}>{grade}</span>
         </div>
       </div>
       {showLabel && (
-        <div className="text-xs font-extrabold text-muted-foreground uppercase tracking-widest">
+        <div className="text-xs font-extrabold text-[var(--color-text-muted)] uppercase tracking-widest">
           {label || "Lead Score"}
         </div>
       )}

@@ -1,26 +1,14 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, Outfit } from "next/font/google";
-import "./globals.css";
+import "@/app/globals.css";
+import { ThemeProvider } from "@/components/theme-provider";
 import { AuthProvider } from "@/lib/AuthContext";
-import { ThemeProvider } from "@/lib/ThemeContext";
 import { ModalProvider } from "@/lib/ModalContext";
 import { AppShell } from "@/components/shell/AppShell";
-
-const spaceGrotesk = Space_Grotesk({
-  subsets: ["latin"],
-  variable: "--font-space-grotesk",
-  weight: ["400", "500", "600", "700"],
-});
-
-const outfit = Outfit({
-  subsets: ["latin"],
-  variable: "--font-outfit",
-  weight: ["300", "400", "500", "600", "700", "800"],
-});
+import { QueryProvider } from "@/components/QueryProvider";
 
 export const metadata: Metadata = {
-  title: "Micraft Lead Intelligence Platform",
-  description: "AI-powered B2B sales intelligence platform discovering software opportunities for MES, DMS, and Courier Management.",
+  title: "Micraft AI — Lead Intelligence OS",
+  description: "AI-powered B2B Lead Intelligence, MES/DMS/Courier opportunity scanner and automated sales pipeline.",
 };
 
 export default function RootLayout({
@@ -29,15 +17,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" className="dark">
-      <body className={`${outfit.variable} ${spaceGrotesk.variable} ${outfit.className} antialiased bg-[#0A0A0A] text-[#F3F3F3]`}>
-        <ThemeProvider>
-          <ModalProvider>
+    <html lang="en" className="dark" suppressHydrationWarning>
+      <body className="antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+        <QueryProvider>
+          <ThemeProvider>
             <AuthProvider>
-              <AppShell>{children}</AppShell>
+              <ModalProvider>
+                <AppShell>{children}</AppShell>
+              </ModalProvider>
             </AuthProvider>
-          </ModalProvider>
-        </ThemeProvider>
+          </ThemeProvider>
+        </QueryProvider>
       </body>
     </html>
   );

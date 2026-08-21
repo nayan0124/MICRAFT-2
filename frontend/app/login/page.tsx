@@ -1,18 +1,18 @@
 "use client";
 
 import React, { useState } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/lib/AuthContext";
-import { motion } from "framer-motion";
+import { motion, Variants } from "framer-motion";
 import { ThemeToggle } from "@/components/shell/ThemeToggle";
-import { Sparkles, Lock, Mail, AlertCircle, ArrowRight, ShieldCheck } from "lucide-react";
+import { Sparkles, Lock, Mail, AlertCircle, ArrowRight, Cpu, Check } from "lucide-react";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("admin@micraft.sol");
   const [password, setPassword] = useState("Micraft2026!Admin");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [activeChip, setActiveChip] = useState<"admin" | "sales" | null>("admin");
 
   const { login } = useAuth();
   const router = useRouter();
@@ -32,16 +32,25 @@ export default function LoginPage() {
 
     setIsSubmitting(true);
     try {
-      await login(email, password);
+      await login(email.trim(), password);
       router.push("/");
     } catch (err: any) {
-      setError(err.message || "Failed to authenticate. Check your credentials.");
+      let message = "Failed to authenticate. Check your credentials.";
+      if (typeof err === "string") {
+        message = err;
+      } else if (err?.message && typeof err.message === "string") {
+        message = err.message;
+      } else if (err?.detail) {
+        message = typeof err.detail === "string" ? err.detail : JSON.stringify(err.detail);
+      }
+      setError(message);
     } finally {
       setIsSubmitting(false);
     }
   };
 
   const fillQuickAcc = (role: "admin" | "sales") => {
+    setActiveChip(role);
     if (role === "admin") {
       setEmail("admin@micraft.sol");
       setPassword("Micraft2026!Admin");
@@ -52,43 +61,93 @@ export default function LoginPage() {
     setError(null);
   };
 
+  const containerVariants: Variants = {
+    hidden: { opacity: 0 },
+    show: {
+      opacity: 1,
+      transition: {
+        staggerChildren: 0.07,
+        delayChildren: 0.1,
+      },
+    },
+  };
+
+  const itemVariants: Variants = {
+    hidden: { opacity: 0, y: 10 },
+    show: {
+      opacity: 1,
+      y: 0,
+      transition: {
+        duration: 0.4,
+        ease: [0.23, 1, 0.32, 1],
+      },
+    },
+  };
+
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden bg-[#0A0A0A] animated-gradient-bg">
-      {/* Background ambient lighting */}
-      <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-[#88D20C]/15 rounded-full blur-3xl pointer-events-none animate-pulse" />
-      <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-[#00D9FF]/15 rounded-full blur-3xl pointer-events-none" />
+    <div className="min-h-screen flex flex-col items-center justify-center p-4 relative overflow-hidden bg-[var(--background)] text-[var(--foreground)] transition-colors duration-300">
+      {/* Background ambient glowing spheres */}
+      <div className="absolute top-1/4 left-1/2 -translate-x-1/2 w-[600px] h-[600px] bg-cyan-500/10 rounded-full blur-[120px] pointer-events-none" />
+      <div className="absolute bottom-1/4 right-1/4 w-[400px] h-[400px] bg-teal-500/10 rounded-full blur-[100px] pointer-events-none" />
 
       {/* Top right theme toggle */}
       <div className="absolute top-6 right-6 z-20">
         <ThemeToggle />
       </div>
 
+      {/* Main Glass Card Wrapper */}
       <motion.div
-        initial={{ opacity: 0, y: 20, scale: 0.96 }}
-        animate={{ opacity: 1, y: 0, scale: 1 }}
-        transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}
+        variants={containerVariants}
+        initial="hidden"
+        animate="show"
         className="w-full max-w-md z-10"
       >
-        <div className="glass-card p-8 backdrop-blur-2xl border border-white/10 shadow-2xl rounded-3xl">
-          {/* Header with micarftlogo */}
-          <div className="text-center mb-8">
-            <div className="w-16 h-16 mx-auto mb-4 rounded-2xl bg-gradient-to-br from-[#88D20C] to-[#00D9FF] flex items-center justify-center font-black text-[#030202] text-3xl shadow-lg shadow-[#88D20C]/20">
-              M
-            </div>
-            <h1 className="text-2xl font-extrabold text-foreground tracking-tight flex items-center justify-center gap-2">
-              Micraft AI <Sparkles className="w-5 h-5 text-[#88D20C]" />
+        <div className="bg-[var(--card)] border border-[var(--card-border)] rounded-3xl backdrop-blur-xl shadow-2xl p-8 sm:p-10 transition-colors duration-300">
+          
+          {/* Brand Mark & Header */}
+          <motion.div variants={itemVariants} className="flex justify-center mb-4">
+            <motion.div
+              animate={{ 
+                scale: [1, 1.03, 1],
+                boxShadow: [
+                  "0 0 20px rgba(34, 211, 238, 0.3)",
+                  "0 0 35px rgba(34, 211, 238, 0.55)",
+                  "0 0 20px rgba(34, 211, 238, 0.3)"
+                ]
+              }}
+              transition={{
+                duration: 4,
+                repeat: Infinity,
+                ease: "easeInOut"
+              }}
+              className="w-16 h-16 rounded-2xl bg-gradient-to-tr from-cyan-500 via-teal-400 to-cyan-300 p-0.5 flex items-center justify-center"
+            >
+              <div className="w-full h-full rounded-[14px] bg-[var(--surface-elevated)] flex items-center justify-center">
+                <Cpu className="w-8 h-8 text-cyan-500" />
+              </div>
+            </motion.div>
+          </motion.div>
+
+          {/* Heading */}
+          <motion.div variants={itemVariants} className="text-center mb-1">
+            <h1 className="text-2xl font-extrabold tracking-tight text-[var(--foreground)] flex items-center justify-center gap-2">
+              Micraft AI <Sparkles className="w-5 h-5 text-cyan-500" />
             </h1>
-            <p className="text-xs text-muted-foreground mt-1 font-semibold">
-              B2B Lead Intelligence & Software Opportunity Detection
+          </motion.div>
+
+          {/* Subtitle */}
+          <motion.div variants={itemVariants} className="text-center mb-8">
+            <p className="text-xs text-[var(--foreground-secondary)] font-medium leading-relaxed">
+              B2B Lead Intelligence &amp; Software Opportunity Detection
             </p>
-          </div>
+          </motion.div>
 
           {/* Error Banner */}
           {error && (
             <motion.div
-              initial={{ opacity: 0, y: -10 }}
+              initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
-              className="mb-6 p-3 rounded-2xl bg-rose-500/15 border border-rose-500/30 text-rose-400 text-xs font-semibold flex items-center gap-2"
+              className="mb-6 p-3.5 rounded-xl text-xs font-semibold flex items-center gap-2.5 bg-rose-500/10 border border-rose-500/30 text-rose-600 dark:text-rose-400"
             >
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{error}</span>
@@ -96,82 +155,101 @@ export default function LoginPage() {
           )}
 
           {/* Form */}
-          <form onSubmit={handleSubmit} className="space-y-4">
-            <div>
-              <label className="block text-xs font-extrabold text-muted-foreground mb-1.5 uppercase tracking-wider">
+          <form onSubmit={handleSubmit} className="space-y-5">
+            {/* Email Field */}
+            <motion.div variants={itemVariants}>
+              <label className="block text-xs font-bold mb-2 uppercase tracking-wider text-[var(--foreground-secondary)]">
                 Corporate Email
               </label>
               <div className="relative">
-                <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#88D20C]" />
+                <Mail className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-cyan-500 pointer-events-none" />
                 <input
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="name@micraft.sol"
-                  className="w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[#88D20C] transition-all font-bold"
+                  className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl h-12 pl-11 pr-4 text-sm text-[var(--foreground)] placeholder-[var(--foreground-muted)] outline-none transition-all duration-200 focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500"
                   required
                 />
               </div>
-            </div>
+            </motion.div>
 
-            <div>
-              <label className="block text-xs font-extrabold text-muted-foreground mb-1.5 uppercase tracking-wider">
+            {/* Password Field */}
+            <motion.div variants={itemVariants}>
+              <label className="block text-xs font-bold mb-2 uppercase tracking-wider text-[var(--foreground-secondary)]">
                 Security Password
               </label>
               <div className="relative">
-                <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2 text-[#88D20C]" />
+                <Lock className="w-4 h-4 absolute left-4 top-1/2 -translate-y-1/2 text-cyan-500 pointer-events-none" />
                 <input
                   type="password"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="••••••••••••"
-                  className="w-full pl-10 pr-4 py-2.5 bg-white/5 border border-white/10 rounded-xl text-xs text-foreground focus:outline-none focus:border-[#88D20C] transition-all font-bold"
+                  className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl h-12 pl-11 pr-4 text-sm text-[var(--foreground)] placeholder-[var(--foreground-muted)] outline-none transition-all duration-200 focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500"
                   required
                 />
               </div>
-            </div>
+            </motion.div>
 
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="w-full mt-6 py-3 px-4 bg-[#88D20C] hover:bg-[#7abe08] text-[#030202] font-black rounded-xl text-sm transition-all shadow-md shadow-[#88D20C]/20 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
-            >
-              {isSubmitting ? (
-                <span className="flex items-center gap-2">
-                  <span className="w-4 h-4 border-2 border-[#030202]/40 border-t-[#030202] rounded-full animate-spin" />
-                  Authenticating...
-                </span>
-              ) : (
-                <span className="flex items-center gap-2">
-                  Sign In to Intelligence Engine
-                  <ArrowRight className="w-4 h-4" />
-                </span>
-              )}
-            </button>
+            {/* Primary Action Button */}
+            <motion.div variants={itemVariants}>
+              <motion.button
+                whileHover={{ scale: 1.01 }}
+                whileTap={{ scale: 0.98 }}
+                type="submit"
+                disabled={isSubmitting}
+                className="w-full bg-gradient-to-r from-cyan-500 to-teal-400 text-slate-950 font-bold h-14 rounded-xl shadow-[0_0_24px_rgba(34,211,238,0.35)] hover:from-cyan-400 hover:to-teal-300 transition-all duration-200 flex items-center justify-center gap-2 cursor-pointer text-sm tracking-wide disabled:opacity-50 mt-6"
+              >
+                {isSubmitting ? (
+                  <span className="flex items-center gap-2">
+                    <span className="w-4 h-4 border-2 border-slate-950/30 border-t-slate-950 rounded-full animate-spin" />
+                    Authenticating...
+                  </span>
+                ) : (
+                  <span className="flex items-center gap-2">
+                    Sign In to Intelligence Engine
+                    <ArrowRight className="w-4 h-4 text-slate-950 shrink-0" />
+                  </span>
+                )}
+              </motion.button>
+            </motion.div>
           </form>
 
-          {/* Quick Preset Selector for Dev Testing */}
-          <div className="mt-8 pt-6 border-t border-white/10 text-center">
-            <p className="text-[11px] text-muted-foreground font-semibold uppercase tracking-wider mb-3">
+          {/* Quick Dev Credentials */}
+          <motion.div variants={itemVariants} className="mt-8 pt-6 border-t border-[var(--border-subtle)] text-center">
+            <p className="text-[11px] font-bold uppercase tracking-wider mb-3 text-[var(--foreground-secondary)]">
               Quick Dev Credentials
             </p>
-            <div className="flex items-center justify-center gap-2">
+            <div className="grid grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => fillQuickAcc("admin")}
-                className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-[#88D20C] text-xs font-extrabold border border-[#88D20C]/30 transition-all cursor-pointer"
+                className={`py-2.5 px-3 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer border ${
+                  activeChip === "admin"
+                    ? "bg-cyan-500/20 border-cyan-500 text-cyan-600 dark:text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.2)] font-bold"
+                    : "bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--foreground-secondary)] hover:bg-[var(--card-hover)] hover:text-[var(--foreground)]"
+                }`}
               >
-                Admin Role
+                {activeChip === "admin" && <Check className="w-3.5 h-3.5 text-cyan-500" />}
+                <span>Admin Role</span>
               </button>
+
               <button
                 type="button"
                 onClick={() => fillQuickAcc("sales")}
-                className="px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-[#00D9FF] text-xs font-extrabold border border-[#00D9FF]/30 transition-all cursor-pointer"
+                className={`py-2.5 px-3 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center justify-center gap-1.5 cursor-pointer border ${
+                  activeChip === "sales"
+                    ? "bg-cyan-500/20 border-cyan-500 text-cyan-600 dark:text-cyan-300 shadow-[0_0_12px_rgba(34,211,238,0.2)] font-bold"
+                    : "bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--foreground-secondary)] hover:bg-[var(--card-hover)] hover:text-[var(--foreground)]"
+                }`}
               >
-                Sales Owner Role
+                {activeChip === "sales" && <Check className="w-3.5 h-3.5 text-cyan-500" />}
+                <span>Sales Owner Role</span>
               </button>
             </div>
-          </div>
+          </motion.div>
+
         </div>
       </motion.div>
     </div>

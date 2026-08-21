@@ -1,54 +1,36 @@
 "use client";
 
 import React from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { toastSpringVariants } from "@/lib/motion";
-import { CheckCircle, AlertCircle, Info, X } from "lucide-react";
-import { clsx } from "clsx";
+import { CheckCircle2, AlertCircle, Info, X } from "lucide-react";
 
 export interface ToastProps {
-  id: string;
-  message: string;
-  type?: "success" | "error" | "info";
-  onClose?: (id: string) => void;
+  id?: string;
+  message?: string;
+  type?: "success" | "error" | "info" | string;
+  count?: number;
+  onClose?: (id?: any) => void;
 }
 
-export function Toast({ id, message, type = "info", onClose }: ToastProps) {
-  const icons = {
-    success: <CheckCircle className="w-5 h-5 text-emerald-500" />,
-    error: <AlertCircle className="w-5 h-5 text-rose-500" />,
-    info: <Info className="w-5 h-5 text-indigo-500" />,
-  };
-
-  const bgStyles = {
-    success: "border-emerald-500/30 bg-emerald-500/10 dark:bg-emerald-950/40",
-    error: "border-rose-500/30 bg-rose-500/10 dark:bg-rose-950/40",
-    info: "border-indigo-500/30 bg-indigo-500/10 dark:bg-indigo-950/40",
+export function Toast({ message, type = "info", onClose }: ToastProps) {
+  const icons: Record<string, React.ReactNode> = {
+    success: <CheckCircle2 className="w-4 h-4 text-emerald-400" />,
+    error: <AlertCircle className="w-4 h-4 text-rose-400" />,
+    info: <Info className="w-4 h-4 text-cyan-400" />,
   };
 
   return (
-    <motion.div
-      variants={toastSpringVariants}
-      initial="initial"
-      animate="animate"
-      exit="exit"
-      className={clsx(
-        "glass-modal px-4 py-3 min-w-[300px] flex items-center justify-between gap-3 shadow-xl backdrop-blur-xl border border-white/20 dark:border-white/10",
-        bgStyles[type]
-      )}
-    >
-      <div className="flex items-center gap-3">
-        {icons[type]}
-        <span className="text-sm font-medium text-slate-800 dark:text-slate-100">{message}</span>
-      </div>
+    <div className="flex items-center gap-3 px-4 py-3 rounded-2xl glass-panel border border-cyan-500/30 bg-[var(--card)] text-[var(--foreground)] text-xs font-medium shadow-[0_10px_30px_rgba(0,0,0,0.3)] z-50">
+      {icons[type] || icons.info}
+      <span>{message}</span>
       {onClose && (
         <button
-          onClick={() => onClose(id)}
-          className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
+          onClick={onClose}
+          aria-label="Close notification"
+          className="ml-2 text-[var(--foreground-secondary)] hover:text-[var(--foreground)] cursor-pointer"
         >
-          <X className="w-4 h-4" />
+          <X className="w-3.5 h-3.5" />
         </button>
       )}
-    </motion.div>
+    </div>
   );
 }

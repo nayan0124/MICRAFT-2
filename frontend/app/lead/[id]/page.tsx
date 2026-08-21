@@ -14,6 +14,7 @@ import { ScoreBreakdownTable } from "@/components/ui/ScoreBreakdownTable";
 import { ProductRecommendationCard } from "@/components/ui/ProductRecommendationCard";
 import { INITIAL_COMPANIES, CompanyLead, ActivityItem } from "@/lib/mockData";
 import { api } from "@/lib/api";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft,
   Building2,
@@ -27,7 +28,6 @@ import {
   FileText,
   Play,
   Loader2,
-  RefreshCw
 } from "lucide-react";
 
 export default function LeadDetailPage() {
@@ -47,14 +47,13 @@ export default function LeadDetailPage() {
   const [activeTab, setActiveTab] = useState<"overview" | "decision_makers" | "contacts" | "scoring" | "activities" | "notes">("overview");
   const [newNoteText, setNewNoteText] = useState("");
 
-  // Fetch full intelligence from backend if numeric ID
   useEffect(() => {
     async function loadIntel() {
       if (!isNumericId) return;
       setLoadingIntel(true);
       try {
         const intelData = await api.getFullIntelligence(numericId);
-        setIntelligence(intelData);
+        setIntelligence(intelData as any);
       } catch (err) {
         console.log("Using local intelligence state for lead:", leadIdStr);
       } finally {
@@ -80,10 +79,10 @@ export default function LeadDetailPage() {
   if (!company) {
     return (
       <ProtectedRoute>
-        <div className="text-center py-12">
-          <Building2 className="w-12 h-12 text-[#88D20C] mx-auto mb-3" />
-          <h2 className="text-xl font-bold text-foreground">Lead Record Not Found</h2>
-          <button onClick={() => router.push("/database")} className="mt-4 px-4 py-2 bg-[#88D20C] text-[#030202] font-black rounded-xl text-xs cursor-pointer">
+        <div className="text-center py-12 space-y-4">
+          <Building2 className="w-12 h-12 mx-auto" style={{ color: "var(--color-accent-rust)" }} />
+          <h2 className="text-xl font-bold" style={{ color: "var(--color-text-primary)" }}>Lead Record Not Found</h2>
+          <button onClick={() => router.push("/database")} className="btn-rust text-xs">
             Return to Database
           </button>
         </div>
@@ -113,7 +112,6 @@ export default function LeadDetailPage() {
     setNewNoteText("");
   };
 
-  // Convert contacts to format expected by ContactList component
   const contactsList: ContactData[] = intelligence?.contacts?.map((c: any) => ({
     id: c.id,
     name: c.name,
@@ -139,7 +137,6 @@ export default function LeadDetailPage() {
     isPublicData: true,
   }));
 
-  // Scores and factors
   const overallScore = intelligence?.score?.overall_score ?? company.leadScore;
   const scoreFactors = intelligence?.score?.factors || {
     industry_relevance: 92,
@@ -154,7 +151,6 @@ export default function LeadDetailPage() {
     business_complexity: 78,
   };
 
-  // Status & Recommendation
   const qualificationStatus = intelligence?.qualification?.status || (company.priority === "Hot" ? "HOT" : "WARM");
   const qualificationReasoning = intelligence?.qualification?.reasoning || company.aiQualification.generatedReason;
   const recommendedProduct = intelligence?.recommendation?.recommended_product || company.productFit;
@@ -167,67 +163,82 @@ export default function LeadDetailPage() {
 
   return (
     <ProtectedRoute>
-      <div className="max-w-6xl mx-auto space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6 px-4 py-6">
         {/* Back navigation + Run Pipeline Button */}
         <div className="flex items-center justify-between">
           <button
             onClick={() => router.push("/database")}
-            className="inline-flex items-center gap-2 text-xs font-bold text-muted-foreground hover:text-[#88D20C] transition-colors uppercase tracking-wider cursor-pointer"
+            className="inline-flex items-center gap-2 text-xs font-bold transition-colors uppercase tracking-wider cursor-pointer"
+            style={{ color: "var(--color-text-muted)" }}
           >
             <ArrowLeft className="w-4 h-4" />
             Back to Database
           </button>
 
-          <button
+          <motion.button
+            whileHover={{ y: -2 }}
+            whileTap={{ scale: 0.97 }}
             onClick={handleRunFullPipeline}
             disabled={runningPipeline}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-[#88D20C] text-[#030202] font-black text-xs hover:bg-[#7abe08] transition-all shadow-md shadow-[#88D20C]/20 disabled:opacity-50 cursor-pointer"
+            className="btn-rust text-xs shrink-0 disabled:opacity-50"
           >
             {runningPipeline ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                Running Phase 4 & 5 Pipeline…
+                <span>Running Pipeline…</span>
               </>
             ) : (
               <>
                 <Play className="w-4 h-4 fill-current" />
-                Run AI Intelligence Pipeline
+                <span>Run AI Intelligence Pipeline</span>
               </>
             )}
-          </button>
+          </motion.button>
         </div>
 
         {/* Company Header Glass Card */}
-        <div className="glass-card p-6 lg:p-8 relative overflow-hidden border border-white/10">
+        <div className="glass-card p-6 lg:p-8 relative overflow-hidden">
           <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
             <div className="flex items-start gap-4">
-              <div className="w-14 h-14 rounded-2xl bg-[#88D20C]/15 border border-[#88D20C]/30 flex items-center justify-center font-black text-2xl text-[#88D20C] shadow-xl shrink-0">
+              <div className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-2xl shrink-0"
+                style={{
+                  background: "rgba(200, 90, 50, 0.12)",
+                  border: "1px solid rgba(200, 90, 50, 0.28)",
+                  color: "var(--color-accent-rust)",
+                }}
+              >
                 {company.name.charAt(0)}
               </div>
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-3">
-                  <h1 className="text-2xl font-black text-foreground tracking-tight">{company.name}</h1>
-                  <LeadStatusBadge status={qualificationStatus as any} reasoning={qualificationReasoning} size="sm" />
+                  <h1 className="font-serif text-3xl sm:text-4xl font-normal tracking-tight text-white">{company.name}</h1>
+                  <LeadStatusBadge
+                    status={qualificationStatus as any}
+                    reasoning={qualificationReasoning}
+                    size="sm"
+                    generationMethod={intelligence?.qualification?.generation_method || "rule_based"}
+                  />
                 </div>
 
-                <div className="flex flex-wrap items-center gap-4 text-xs font-bold text-muted-foreground">
-                  <span className="text-[#88D20C] font-extrabold">{company.industry}</span>
+                <div className="flex flex-wrap items-center gap-4 text-xs font-bold" style={{ color: "var(--color-text-muted)" }}>
+                  <span className="font-extrabold" style={{ color: "var(--color-accent-rust)" }}>{company.industry}</span>
                   <span>• {company.businessType}</span>
                   <a
                     href={company.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-1 text-[#00D9FF] hover:underline"
+                    className="flex items-center gap-1 hover:underline font-semibold"
+                    style={{ color: "var(--color-accent-rose)" }}
                   >
                     <Globe className="w-3.5 h-3.5" />
                     Website
                   </a>
-                  <span className="flex items-center gap-1 text-muted-foreground">
-                    <MapPin className="w-3.5 h-3.5 text-[#88D20C]" />
+                  <span className="flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5" style={{ color: "var(--color-accent-rose)" }} />
                     {company.location}
                   </span>
-                  <span className="flex items-center gap-1 text-muted-foreground">
-                    <Users className="w-3.5 h-3.5 text-[#00D9FF]" />
+                  <span className="flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5" style={{ color: "var(--color-accent-sage)" }} />
                     {company.companySize} ({company.employeeCount} employees)
                   </span>
                 </div>
@@ -247,7 +258,7 @@ export default function LeadDetailPage() {
           {/* Main Column */}
           <div className="lg:col-span-2 space-y-6">
             {/* Tab Navigation */}
-            <div className="flex items-center gap-2 p-1.5 rounded-2xl glass-card border border-white/10 overflow-x-auto">
+            <div className="flex items-center gap-2 p-1.5 rounded-2xl glass-card overflow-x-auto">
               {[
                 { id: "overview", label: "AI Overview", icon: Sparkles },
                 { id: "decision_makers", label: "Decision Makers", icon: UserCheck },
@@ -262,11 +273,14 @@ export default function LeadDetailPage() {
                   <button
                     key={tab.id}
                     onClick={() => setActiveTab(tab.id as any)}
-                    className={`py-2 px-3 rounded-xl text-xs font-extrabold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                      isActive
-                        ? "bg-[#88D20C] text-[#030202] shadow-md shadow-[#88D20C]/20 font-black"
-                        : "text-muted-foreground hover:text-foreground hover:bg-white/5"
+                    className={`py-2 px-3 rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                      isActive ? "active" : ""
                     }`}
+                    style={{
+                      background: isActive ? "rgba(200, 90, 50, 0.14)" : "transparent",
+                      border: isActive ? "1px solid rgba(200, 90, 50, 0.3)" : "1px solid transparent",
+                      color: isActive ? "var(--color-accent-rust)" : "var(--color-text-muted)",
+                    }}
                   >
                     <Icon className="w-3.5 h-3.5" />
                     <span>{tab.label}</span>
@@ -275,19 +289,18 @@ export default function LeadDetailPage() {
               })}
             </div>
 
-            {/* TAB 1: AI Overview (Modules 4, 7, 9) */}
+            {/* TAB 1: AI Overview */}
             {activeTab === "overview" && (
               <div className="space-y-6">
-                {/* Module 4: Business Requirement Card */}
                 <RequirementCard
                   productOpportunity={company.productFit}
                   recommendedProduct={recommendedProduct}
                   requirementText={intelligence?.requirement?.requirement_text || company.aiQualification.potentialRequirement}
                   aiReasoning={intelligence?.requirement?.ai_reasoning || recReasoning}
                   confidence={intelligence?.requirement?.confidence || Math.round(company.productConfidence * 100)}
+                  generationMethod={intelligence?.requirement?.generation_method || "rule_based"}
                 />
 
-                {/* Module 9: Product Recommendation Card */}
                 <ProductRecommendationCard
                   recommendedProduct={recommendedProduct}
                   matchScore={matchScore}
@@ -297,7 +310,7 @@ export default function LeadDetailPage() {
               </div>
             )}
 
-            {/* TAB 2: Decision Makers (Module 5) */}
+            {/* TAB 2: Decision Makers */}
             {activeTab === "decision_makers" && (
               <div className="space-y-6">
                 <DecisionMakerStack
@@ -326,21 +339,21 @@ export default function LeadDetailPage() {
               </div>
             )}
 
-            {/* TAB 3: Contacts (Module 6) */}
+            {/* TAB 3: Contacts */}
             {activeTab === "contacts" && (
               <div className="space-y-6">
                 <ContactList contacts={contactsList} />
               </div>
             )}
 
-            {/* TAB 4: 10-Factor Scoring (Module 8) */}
+            {/* TAB 4: 10-Factor Scoring */}
             {activeTab === "scoring" && (
               <div className="space-y-6">
                 <div className="glass-card p-6 flex flex-col md:flex-row items-center justify-around gap-6">
                   <ScoreGaugeAnimated score={overallScore} size={140} strokeWidth={12} label="Overall Score" />
                   <div className="space-y-2 text-center md:text-left">
-                    <h4 className="text-sm font-extrabold text-foreground">Multi-Factor Scoring Engine</h4>
-                    <p className="text-xs text-muted-foreground leading-relaxed max-w-sm">
+                    <h4 className="text-sm font-extrabold" style={{ color: "var(--color-text-primary)" }}>Multi-Factor Scoring Engine</h4>
+                    <p className="text-xs leading-relaxed max-w-sm" style={{ color: "var(--color-text-muted)" }}>
                       Score is computed dynamically across 10 strategic data factors including industry fit, operational signals, digital readiness, and decision-maker availability.
                     </p>
                   </div>
@@ -353,17 +366,22 @@ export default function LeadDetailPage() {
             {/* TAB 5: Activities */}
             {activeTab === "activities" && (
               <div className="glass-card p-6 space-y-4">
-                <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2">
-                  <Clock className="w-4 h-4 text-[#88D20C]" /> Activity History
+                <h3 className="text-sm font-extrabold flex items-center gap-2" style={{ color: "var(--color-text-primary)" }}>
+                  <Clock className="w-4 h-4" style={{ color: "var(--color-accent-rust)" }} /> Activity History
                 </h3>
                 <div className="space-y-3">
                   {company.activities.map((act) => (
-                    <div key={act.id} className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-start justify-between gap-3">
+                    <div key={act.id} className="p-3 rounded-xl flex items-start justify-between gap-3"
+                      style={{
+                        background: "rgba(107, 90, 80, 0.06)",
+                        border: "1px solid var(--color-glass-border)",
+                      }}
+                    >
                       <div>
-                        <div className="text-xs font-bold text-foreground">{act.title}</div>
-                        <div className="text-xs text-muted-foreground mt-0.5">{act.description}</div>
+                        <div className="text-xs font-bold" style={{ color: "var(--color-text-primary)" }}>{act.title}</div>
+                        <div className="text-xs mt-0.5" style={{ color: "var(--color-text-muted)" }}>{act.description}</div>
                       </div>
-                      <span className="text-[10px] text-muted-foreground font-bold whitespace-nowrap">{act.timestamp}</span>
+                      <span className="text-[10px] font-bold whitespace-nowrap" style={{ color: "var(--color-text-tertiary)" }}>{act.timestamp}</span>
                     </div>
                   ))}
                 </div>
@@ -373,8 +391,8 @@ export default function LeadDetailPage() {
             {/* TAB 6: Notes */}
             {activeTab === "notes" && (
               <div className="glass-card p-6 space-y-4">
-                <h3 className="text-sm font-extrabold text-foreground flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-[#88D20C]" /> Team Notes
+                <h3 className="text-sm font-extrabold flex items-center gap-2" style={{ color: "var(--color-text-primary)" }}>
+                  <FileText className="w-4 h-4" style={{ color: "var(--color-accent-rust)" }} /> Team Notes
                 </h3>
 
                 <form onSubmit={handleAddNote} className="space-y-2">
@@ -382,17 +400,24 @@ export default function LeadDetailPage() {
                     value={newNoteText}
                     onChange={(e) => setNewNoteText(e.target.value)}
                     placeholder="Add a private note about this lead…"
-                    className="w-full p-3 text-xs bg-white/5 border border-white/15 rounded-xl text-foreground placeholder:text-muted-foreground focus:outline-none focus:border-[#88D20C]"
+                    className="warm-search-input text-xs"
+                    style={{ paddingLeft: "1rem" }}
                     rows={3}
                   />
-                  <button type="submit" className="px-4 py-2 bg-[#88D20C] text-[#030202] font-black rounded-xl text-xs cursor-pointer">
+                  <button type="submit" className="btn-rust text-xs">
                     Save Note
                   </button>
                 </form>
 
                 <div className="space-y-2 pt-2">
                   {company.notes.map((note, i) => (
-                    <div key={i} className="p-3 rounded-xl bg-white/5 border border-white/10 text-xs text-foreground font-medium">
+                    <div key={i} className="p-3 rounded-xl text-xs font-medium"
+                      style={{
+                        background: "rgba(107, 90, 80, 0.06)",
+                        border: "1px solid var(--color-glass-border)",
+                        color: "var(--color-text-primary)",
+                      }}
+                    >
                       {note}
                     </div>
                   ))}
@@ -401,39 +426,43 @@ export default function LeadDetailPage() {
             )}
           </div>
 
-          {/* Right Column: Lead Status & Key Intelligence Summary */}
+          {/* Right Column: Lead Qualification & Sales Metadata */}
           <div className="space-y-6">
-            {/* Lead Qualification Panel */}
-            <div className="glass-card p-5 space-y-4 border border-white/10">
-              <h3 className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">
-                Lead Qualification (Module 7)
+            <div className="glass-card p-5 space-y-4">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>
+                Lead Qualification
               </h3>
               <LeadStatusBadge status={qualificationStatus as any} reasoning={qualificationReasoning} size="lg" showReasoning={true} />
             </div>
 
-            {/* Owner & Sales Metadata */}
-            <div className="glass-card p-5 space-y-4 border border-white/10">
-              <h3 className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">
+            <div className="glass-card p-5 space-y-4">
+              <h3 className="text-xs font-extrabold uppercase tracking-wider" style={{ color: "var(--color-text-tertiary)" }}>
                 Sales Assignment
               </h3>
               <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-full bg-[#88D20C]/20 border border-[#88D20C]/40 flex items-center justify-center font-black text-sm text-[#88D20C]">
+                <div className="w-9 h-9 rounded-full flex items-center justify-center font-black text-sm"
+                  style={{
+                    background: "rgba(200, 90, 50, 0.12)",
+                    border: "1px solid rgba(200, 90, 50, 0.3)",
+                    color: "var(--color-accent-rust)",
+                  }}
+                >
                   {company.salesOwner.name.charAt(0)}
                 </div>
                 <div>
-                  <div className="text-xs font-black text-foreground">{company.salesOwner.name}</div>
-                  <div className="text-[11px] text-muted-foreground font-semibold">{company.salesOwner.email}</div>
+                  <div className="text-xs font-black" style={{ color: "var(--color-text-primary)" }}>{company.salesOwner.name}</div>
+                  <div className="text-[11px] font-semibold" style={{ color: "var(--color-text-muted)" }}>{company.salesOwner.email}</div>
                 </div>
               </div>
 
-              <div className="pt-2 border-t border-white/10 space-y-2 text-xs">
+              <div className="pt-2.5 space-y-2 text-xs" style={{ borderTop: "1px solid var(--color-glass-border)" }}>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground font-semibold">Last Activity:</span>
-                  <span className="font-bold text-foreground">{company.lastActivity}</span>
+                  <span className="font-semibold" style={{ color: "var(--color-text-muted)" }}>Last Activity:</span>
+                  <span className="font-bold" style={{ color: "var(--color-text-primary)" }}>{company.lastActivity}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-muted-foreground font-semibold">Next Follow-Up:</span>
-                  <span className="font-bold text-[#88D20C]">{company.nextFollowUp}</span>
+                  <span className="font-semibold" style={{ color: "var(--color-text-muted)" }}>Next Follow-Up:</span>
+                  <span className="font-bold" style={{ color: "var(--color-accent-rust)" }}>{company.nextFollowUp}</span>
                 </div>
               </div>
             </div>

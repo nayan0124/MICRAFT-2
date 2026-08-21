@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Micraft Live Preview</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="panel.css" />
+</head>
+<body>
+
+  <!-- ══════════════════════════════════════════
+       TOPBAR
+  ══════════════════════════════════════════ -->
+  <header class="topbar" id="topbar">
+    <!-- Brand -->
+    <div class="brand">
+      <div class="brand-icon">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+          <circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.22 4.22l2.12 2.12M17.66 17.66l2.12 2.12M2 12h3M19 12h3M4.22 19.78l2.12-2.12M17.66 6.34l2.12-2.12"/>
+        </svg>
+      </div>
+      <span class="brand-name">Micraft Preview</span>
+    </div>
+
+    <!-- Controls cluster -->
+    <div class="controls">
+      <!-- Refresh -->
+      <button class="ctrl-btn" id="btn-refresh" title="Refresh preview">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/>
+        </svg>
+      </button>
+
+      <!-- Device toggle -->
+      <div class="device-toggle">
+        <button class="device-btn active" id="btn-desktop" data-width="100%" title="Desktop">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/>
+          </svg>
+        </button>
+        <button class="device-btn" id="btn-tablet" data-width="768px" title="Tablet">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="18" r="1"/>
+          </svg>
+        </button>
+        <button class="device-btn" id="btn-mobile" data-width="390px" title="Mobile">
+          <svg width="11" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <rect x="5" y="2" width="14" height="20" rx="2"/><circle cx="12" cy="18" r="1"/>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Open in browser -->
+      <button class="ctrl-btn" id="btn-open" title="Open in browser tab">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <!-- ══════════════════════════════════════════
+       URL BAR
+  ══════════════════════════════════════════ -->
+  <div class="urlbar-row">
+    <div class="urlbar-wrap">
+      <!-- Quick nav pills -->
+      <div class="quicknav" id="quicknav">
+        <button class="qnav-pill active" data-path="/">Dashboard</button>
+        <button class="qnav-pill" data-path="/discovery">Discovery</button>
+        <button class="qnav-pill" data-path="/pipeline">Pipeline</button>
+        <button class="qnav-pill" data-path="/analytics">Analytics</button>
+        <button class="qnav-pill" data-path="/login">Login</button>
+      </div>
+    </div>
+
+    <!-- Manual URL input -->
+    <div class="url-input-row">
+      <span class="url-badge">localhost:3000</span>
+      <input type="text" id="url-input" class="url-input" placeholder="/discovery" value="/" />
+      <button class="go-btn" id="btn-go">Go</button>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       STATUS STRIP
+  ══════════════════════════════════════════ -->
+  <div class="status-strip" id="status-strip">
+    <span class="status-dot" id="status-dot"></span>
+    <span class="status-text" id="status-text">Connecting to localhost:3000…</span>
+    <span class="current-url-label" id="current-url-label"></span>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       PREVIEW FRAME CONTAINER
+  ══════════════════════════════════════════ -->
+  <div class="preview-container" id="preview-container">
+    <!-- Error overlay shown when server is offline -->
+    <div class="offline-overlay" id="offline-overlay" hidden>
+      <div class="offline-card">
+        <div class="offline-icon">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/>
+          </svg>
+        </div>
+        <h3 class="offline-title">Dev Server Offline</h3>
+        <p class="offline-sub">Start your Next.js server first:</p>
+        <code class="offline-cmd">cd frontend && npm run dev</code>
+        <button class="retry-btn" id="btn-retry">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+            <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+          </svg>
+          Retry Connection
+        </button>
+      </div>
+    </div>
+
+    <!-- Loading shimmer -->
+    <div class="loading-shimmer" id="loading-shimmer" hidden></div>
+
+    <!-- The actual preview iframe -->
+    <div class="frame-scaler" id="frame-scaler">
+      <iframe
+        id="preview-frame"
+        src="http://localhost:3000"
+        title="Micraft Live Preview"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-top-navigation-by-user-activation"
+      ></iframe>
+    </div>
+  </div>
+
+  <!-- ══════════════════════════════════════════
+       FOOTER STRIP
+  ══════════════════════════════════════════ -->
+  <footer class="footer-strip">
+    <span id="footer-size">Full width</span>
+    <span class="footer-sep">·</span>
+    <span id="footer-scale">100%</span>
+    <span class="footer-sep">·</span>
+    <span id="footer-msg">Micraft Lead Intelligence</span>
+  </footer>
+
+  <script src="panel.js"></script>
+</body>
+</html>

@@ -4,8 +4,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 from app.core.database import get_db
 from app.models.company import Company, ProductOpportunity
-from app.schemas.company import CompanyResponse, CompanyListResponse
-from app.api.auth import get_current_user
+from app.models.user import User, UserRole
+from app.schemas.company import CompanyResponse, CompanyListResponse, CompanyCreate, CompanyUpdate
+from app.api.auth import get_current_user, require_admin, check_lead_access, apply_lead_scope
+from app.services.audit_service import log_audit_event
 
 router = APIRouter()
 
@@ -20,15 +22,19 @@ def list_companies(
     location: Optional[str] = Query(None, description="Filter by city, state, or country"),
     size_range: Optional[str] = Query(None, description="Filter by employee size range"),
     business_type: Optional[str] = Query(None, description="Filter by business category"),
+    owner_scope: Optional[str] = Query(None, description="Owner scope: 'my', 'unassigned', or specific owner ID"),
     page: int = Query(1, ge=1, description="Page number"),
     limit: int = Query(12, ge=1, le=100, description="Items per page"),
     skip: Optional[int] = Query(None, ge=0),
     db: Session = Depends(get_db),
-    current_user = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     response.headers["Cache-Control"] = "public, max-age=300"
 
     base_query = db.query(Company)
+
+    # Apply role scoping
+    base_query = apply_lead_scope(base_query, current_user, owner_scope)
 
     # 1. Search Query Filter (q or query)
     search_term = (q or query or "").strip()
@@ -106,7 +112,7 @@ def get_company_detail(
     company_id: int,
     response: Response,
     db: Session = Depends(get_db),
-    current_user = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)
 ):
     if company_id <= 0:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid company ID specified.")
@@ -115,4 +121,33 @@ def get_company_detail(
     company = db.query(Company).filter(Company.id == company_id).first()
     if not company:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Company with ID {company_id} not found.")
+
+    # Enforce role-based ownership access control (raises 403 if assigned to another owner)
+    check_lead_access(company, current_user, allow_unassigned=True)
+
     return company
+
+
+@router.delete("/{company_id}")
+def delete_company(
+    company_id: int,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_admin)
+):
+    """Delete a company lead (Admin-only)."""
+    company = db.query(Company).filter(Company.id == company_id).first()
+    if not company:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=f"Company with ID {company_id} not found.")
+
+    db.delete(company)
+    db.commit()
+
+    log_audit_event(
+        db=db,
+        action="COMPANY_DELETED",
+        user=admin_user,
+        resource_type="company",
+        resource_id=str(company_id),
+        details={"name": company.name}
+    )
+    return {"message": f"Company {company.name} successfully deleted", "id": company_id}

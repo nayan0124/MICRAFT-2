@@ -3,7 +3,7 @@
 import React from "react";
 import { motion } from "framer-motion";
 import { Sun, Moon } from "lucide-react";
-import { useTheme } from "@/lib/ThemeContext";
+import { useTheme } from "@/components/theme-provider";
 
 export function ThemeToggle() {
   const { theme, toggleTheme } = useTheme();
@@ -11,26 +11,19 @@ export function ThemeToggle() {
 
   return (
     <motion.button
+      whileHover={{ scale: 1.05 }}
+      whileTap={{ scale: 0.95 }}
       onClick={toggleTheme}
-      whileHover={{ scale: 1.08 }}
-      whileTap={{ scale: 0.92 }}
-      className="relative p-2.5 rounded-2xl glass-card flex items-center justify-center text-slate-700 dark:text-slate-200 border border-slate-300/40 dark:border-white/10 hover:border-indigo-500/50 transition-colors shadow-sm cursor-pointer"
-      title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
-      aria-label="Toggle light and dark mode theme"
+      type="button"
+      className="p-2.5 rounded-xl flex items-center justify-center cursor-pointer transition-all border bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--foreground)] hover:bg-[var(--card-hover)] shadow-sm"
+      title={`Switch to ${isDark ? "Light" : "Dark"} Mode`}
+      aria-label="Toggle Theme"
     >
-      <motion.div
-        key={theme}
-        initial={{ scale: 0.5, rotate: -90, opacity: 0 }}
-        animate={{ scale: 1, rotate: 0, opacity: 1 }}
-        exit={{ scale: 0.5, rotate: 90, opacity: 0 }}
-        transition={{ duration: 0.22, ease: "easeOut" }}
-      >
-        {isDark ? (
-          <Sun className="w-5 h-5 text-amber-400" />
-        ) : (
-          <Moon className="w-5 h-5 text-indigo-600" />
-        )}
-      </motion.div>
+      {isDark ? (
+        <Sun className="w-4 h-4 text-amber-400" />
+      ) : (
+        <Moon className="w-4 h-4 text-cyan-600" />
+      )}
     </motion.button>
   );
 }

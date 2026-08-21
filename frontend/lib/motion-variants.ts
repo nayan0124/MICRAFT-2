@@ -37,21 +37,38 @@ export const cardVariants = {
 
 export const hoverVariants = {
   hover: {
-    y: -4,
-    boxShadow: "0 20px 40px rgba(0,0,0,0.15)",
-    transition: { duration: 0.25, ease: easeOutCubic },
+    y: -8,
+    scale: 1.015,
+    rotateZ: -0.5,
+    boxShadow: "0 24px 48px -8px rgba(200, 90, 50, 0.32), 0 6px 18px rgba(200, 90, 50, 0.18)",
+    transition: { duration: 0.28, ease: easeOutCubic },
+  },
+};
+
+export const floatyVariants = {
+  initial: { y: 0 },
+  animate: {
+    y: [-4, 6, -4],
+    transition: {
+      duration: 6,
+      repeat: Infinity,
+      ease: "easeInOut",
+    },
   },
 };
 
 export const buttonVariants = {
-  initial: { scale: 1 },
+  initial: { scale: 1, y: 0 },
   hover: {
-    scale: 1.02,
-    transition: { duration: 0.15 },
+    scale: 1.03,
+    y: -3,
+    boxShadow: "0 10px 24px -4px rgba(200, 90, 50, 0.4)",
+    transition: { duration: 0.18, ease: easeOutCubic },
   },
   tap: {
-    scale: 0.97,
-    transition: { duration: 0.08 },
+    scale: 0.96,
+    y: 0,
+    transition: { type: "spring", stiffness: 450, damping: 20 },
   },
 };
 

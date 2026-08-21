@@ -1,141 +1,412 @@
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+/**
+ * Micraft Lead Intelligence Platform — API Client
+ *
+ * All requests attach Authorization: Bearer <token> from localStorage.
+ * Endpoint paths are aligned to the actual FastAPI router registrations.
+ */
+import type { AuthResponse, PaginatedLeadsResponse, UnifiedLeadRead, SmartSearchResult, FollowUpRead } from "@/types/api";
 
-export async function fetchWithAuth(endpoint: string, options: RequestInit = {}) {
-  const token = typeof window !== "undefined" ? localStorage.getItem("micraft_token") : null;
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
+const TOKEN_KEY = "micraft_access_token";
+const CSRF_KEY = "micraft_csrf_token";
 
-  const headers: Record<string, string> = {
-    "Content-Type": "application/json",
-    ...(options.headers as Record<string, string>),
-  };
+// ─── Auth token helpers ───────────────────────────────────────────────────────
 
-  if (token) {
-    headers["Authorization"] = `Bearer ${token}`;
-  }
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_BASE}${endpoint}`, {
-      ...options,
-      headers,
-    });
-  } catch (err: any) {
-    throw new Error(
-      "Backend server is offline or unreachable at http://localhost:8000. Please start the FastAPI backend service."
-    );
-  }
-
-  if (!response.ok) {
-    if (response.status === 401 && typeof window !== "undefined") {
-      // Token expired or invalid
-      localStorage.removeItem("micraft_token");
-      localStorage.removeItem("micraft_user");
-    }
-    const errorData = await response.json().catch(() => ({ detail: "API Error" }));
-    throw new Error(errorData.detail || `HTTP Error ${response.status}`);
-  }
-
-  return response.json();
+export function getStoredToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(TOKEN_KEY) || localStorage.getItem("micraft_token");
 }
 
+export function storeToken(token: string): void {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(TOKEN_KEY, token);
+    localStorage.setItem("micraft_token", token);
+  }
+}
+
+export function clearToken(): void {
+  if (typeof window !== "undefined") {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem("micraft_token");
+    localStorage.removeItem("micraft_user");
+    localStorage.removeItem(CSRF_KEY);
+  }
+}
+
+// ─── CSRF token helpers ───────────────────────────────────────────────────────
+
+export function getStoredCsrfToken(): string | null {
+  if (typeof window === "undefined") return null;
+  return localStorage.getItem(CSRF_KEY);
+}
+
+export function storeCsrfToken(token: string): void {
+  if (typeof window !== "undefined") {
+    localStorage.setItem(CSRF_KEY, token);
+  }
+}
+
+// ─── Request helpers ──────────────────────────────────────────────────────────
+
+function getAuthHeaders(): HeadersInit {
+  const token = getStoredToken();
+  return {
+    "Content-Type": "application/json",
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+  };
+}
+
+/** Returns auth headers PLUS the X-CSRF-Token for mutating requests. */
+function getMutationHeaders(): HeadersInit {
+  const csrfToken = getStoredCsrfToken();
+  return {
+    ...getAuthHeaders(),
+    ...(csrfToken ? { "X-CSRF-Token": csrfToken } : {}),
+  };
+}
+
+async function handleResponse<T>(res: Response, url: string): Promise<T> {
+  if (res.status === 401 && !url.includes("/auth/login")) {
+    // Token expired or invalid — clear it so AuthContext redirects to login
+    clearToken();
+    throw new Error("Session expired. Please log in again.");
+  }
+  if (!res.ok) {
+    let message = `API error ${res.status}`;
+    try {
+      const body = await res.json();
+      if (typeof body?.detail === "string") {
+        message = body.detail;
+      } else if (Array.isArray(body?.detail)) {
+        message = body.detail.map((d: any) => d?.msg || JSON.stringify(d)).join("; ");
+      } else if (body?.detail && typeof body.detail === "object") {
+        message = body.detail.msg || body.detail.message || JSON.stringify(body.detail);
+      } else if (typeof body?.message === "string") {
+        message = body.message;
+      }
+    } catch {}
+    throw new Error(message);
+  }
+  // Handle 204 No Content
+  if (res.status === 204) return undefined as T;
+  return res.json() as Promise<T>;
+}
+
+
+// ─── Core HTTP methods ────────────────────────────────────────────────────────
+
+async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(`${API_BASE}${url}`, {
+    headers: getAuthHeaders(),
+    signal,
+  });
+  return handleResponse<T>(res, url);
+}
+
+async function post<T>(url: string, data?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${url}`, {
+    method: "POST",
+    headers: getMutationHeaders(),
+    body: data !== undefined ? JSON.stringify(data) : undefined,
+  });
+  return handleResponse<T>(res, url);
+}
+
+async function put<T>(url: string, data?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${url}`, {
+    method: "PUT",
+    headers: getMutationHeaders(),
+    body: data !== undefined ? JSON.stringify(data) : undefined,
+  });
+  return handleResponse<T>(res, url);
+}
+
+async function patch<T>(url: string, data?: unknown): Promise<T> {
+  const res = await fetch(`${API_BASE}${url}`, {
+    method: "PATCH",
+    headers: getMutationHeaders(),
+    body: data !== undefined ? JSON.stringify(data) : undefined,
+  });
+  return handleResponse<T>(res, url);
+}
+
+async function del<T>(url: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${url}`, {
+    method: "DELETE",
+    headers: getMutationHeaders(),
+  });
+  return handleResponse<T>(res, url);
+}
+
+// ─── Auth ─────────────────────────────────────────────────────────────────────
+
+async function login(email: string, password: string): Promise<AuthResponse> {
+  const res = await fetch(`${API_BASE}/auth/login`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: email.trim().toLowerCase(), password }),
+  });
+  const data = await handleResponse<AuthResponse>(res, "/auth/login");
+  if (data?.access_token) {
+    storeToken(data.access_token);
+  }
+  // Store CSRF token from login response so all subsequent mutations include it
+  if ((data as any)?.csrf_token) {
+    storeCsrfToken((data as any).csrf_token);
+  }
+  return data;
+}
+
+async function getMe() {
+  return get("/auth/me");
+}
+
+// ─── Module 10: Unified Lead Database ────────────────────────────────────────
+
+export interface LeadListParams {
+  q?: string;
+  search?: string;
+  product?: string;
+  industry?: string;
+  location?: string;
+  size_range?: string;
+  status?: string;
+  sales_stage?: string;
+  owner_scope?: string;
+  min_score?: number;
+  max_score?: number;
+  has_verified_contact?: boolean;
+  sort_by?: "score_desc" | "score_asc" | "date_desc" | "name_asc";
+  page?: number;
+  limit?: number;
+}
+
+async function getUnifiedLeads(params?: LeadListParams): Promise<PaginatedLeadsResponse> {
+  const queryObj: Record<string, any> = { ...params };
+  if (queryObj.search && !queryObj.q) {
+    queryObj.q = queryObj.search;
+    delete queryObj.search;
+  }
+  const q = params ? "?" + new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(queryObj).filter(([, v]) => v !== undefined && v !== null && v !== "")
+        .map(([k, v]) => [k, String(v)])
+    )
+  ).toString() : "";
+  return get<PaginatedLeadsResponse>(`/leads${q}`);
+}
+
+async function getLeadDetail(id: number): Promise<UnifiedLeadRead> {
+  return get<UnifiedLeadRead>(`/leads/${id}`);
+}
+
+async function assignLead(leadId: number, salesOwnerId?: number | null) {
+  return post(`/leads/${leadId}/assign`, { sales_owner_id: salesOwnerId });
+}
+
+async function bulkReassignLeads(leadIds: number[], salesOwnerId?: number | null) {
+  return post(`/leads/bulk-reassign`, { lead_ids: leadIds, sales_owner_id: salesOwnerId });
+}
+
+async function bulkDeleteLeads(leadIds: number[]) {
+  return post(`/leads/bulk-delete`, { lead_ids: leadIds });
+}
+
+async function getUsers() {
+  return get<Array<{ id: number; email: string; full_name: string; role: string }>>(`/auth/users`);
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  message: string;
+  type: string;
+  link: string;
+  timestamp: string;
+  lead_id?: number | null;
+  priority?: "high" | "medium" | "low";
+}
+
+export interface NotificationResponse {
+  total_unread: number;
+  notifications: NotificationItem[];
+}
+
+async function getNotifications(): Promise<NotificationResponse> {
+  return get<NotificationResponse>(`/notifications`);
+}
+
+async function getAnalyticsOverview() {
+  return get<any>(`/analytics/overview`);
+}
+
+// ─── Module 1-3: Companies & Classification ───────────────────────────────────
+
+async function getCompanies(params?: Record<string, string | number>) {
+  const q = params ? "?" + new URLSearchParams(
+    Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)]))
+  ).toString() : "";
+  return get(`/companies${q}`);
+}
+
+async function getCompanyDetail(id: number) {
+  return get(`/companies/${id}`);
+}
+
+async function getFullIntelligence(id: number) {
+  return get(`/companies/${id}/intelligence`);
+}
+
+async function classifyCompany(id: number) {
+  return post(`/companies/${id}/classify`);
+}
+
+async function runFullPipeline(id: number) {
+  return post(`/companies/${id}/run-full-pipeline`);
+}
+
+// ─── Module 11: Sales Pipeline ────────────────────────────────────────────────
+
+async function getPipelineBoard(params?: { owner_scope?: string }) {
+  const q = params?.owner_scope ? `?owner_scope=${encodeURIComponent(params.owner_scope)}` : "";
+  return get(`/pipeline${q}`);
+}
+
+/**
+ * Module 11: Move a lead to a new stage in the 9-stage sales pipeline.
+ * Stages: NEW_LEAD → CONTACTED → CONNECTED → REQUIREMENT_IDENTIFIED →
+ *         DEMO_SCHEDULED → DEMO_COMPLETED → PROPOSAL_SHARED → NEGOTIATION → WON/LOST
+ */
+async function updateLeadStage(leadId: number, stage: string) {
+  return put(`/pipeline/leads/${leadId}/stage`, { to_stage: stage, stage });
+}
+
+// ─── Module 15: Follow-ups ────────────────────────────────────────────────────
+
+async function getFollowUpTasks(params?: string | Record<string, string>): Promise<FollowUpRead[]> {
+  const queryObj = typeof params === "string" ? { status: params } : params;
+  const q = queryObj ? "?" + new URLSearchParams(queryObj).toString() : "";
+  return get<FollowUpRead[]>(`/follow-ups${q}`);
+}
+
+async function createFollowUpTask(data: Partial<FollowUpRead>) {
+  return post(`/follow-ups`, data);
+}
+
+async function completeFollowUpTask(id: number) {
+  return put(`/follow-ups/${id}/complete`);
+}
+
+// ─── Module 14: CSV/Excel Export ──────────────────────────────────────────────
+
+function exportLeadsCSV(params?: LeadListParams): void {
+  const token = getStoredToken();
+  const q = params ? "&" + new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, String(v)])
+    )
+  ).toString() : "";
+  // Open in new tab — browser will trigger download
+  window.open(`${API_BASE}/leads/export/csv?format=csv${q}&token=${token ?? ""}`, "_blank");
+}
+
+function exportLeadsExcel(params?: LeadListParams): void {
+  const token = getStoredToken();
+  const q = params ? "&" + new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined)
+        .map(([k, v]) => [k, String(v)])
+    )
+  ).toString() : "";
+  window.open(`${API_BASE}/leads/export/csv?format=xlsx${q}&token=${token ?? ""}`, "_blank");
+}
+
+function exportLeads(params?: { lead_ids?: number[]; format?: string; product?: string; industry?: string }) {
+  return post(`/leads/export`, params || { format: "csv" });
+}
+
+// ─── Module 12: Smart Search ──────────────────────────────────────────────────
+
+async function smartSearch(query: string): Promise<SmartSearchResult> {
+  return post<SmartSearchResult>(`/search/smart`, { query });
+}
+
+// ─── Decision Makers ─────────────────────────────────────────────────────────
+
+async function getDecisionMakers(companyId: number) {
+  return get(`/companies/${companyId}/decision-makers`);
+}
+
+async function getContacts(companyId: number) {
+  return get(`/companies/${companyId}/contacts`);
+}
+
+// ─── Health ──────────────────────────────────────────────────────────────────
+
+async function healthCheck() {
+  return get(`/health`);
+}
+
+// ─── Named export ─────────────────────────────────────────────────────────────
+
 export const api = {
-  login: async (email: string, password: string) => {
-    return fetchWithAuth("/api/v1/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-  },
+  // Auth
+  login,
+  getMe,
+  getStoredToken,
+  storeToken,
+  clearToken,
 
-  getCurrentUser: async () => {
-    return fetchWithAuth("/api/v1/auth/me");
-  },
+  // Leads (Module 10)
+  getUnifiedLeads,
+  getLeadDetail,
+  assignLead,
+  bulkReassignLeads,
+  bulkDeleteLeads,
+  getUsers,
 
-  getCompanies: async (params?: Record<string, string>) => {
-    const searchParams = new URLSearchParams(params || {});
-    return fetchWithAuth(`/api/v1/companies?${searchParams.toString()}`);
-  },
+  // Analytics (Module 15)
+  getAnalyticsOverview,
 
-  getCompanyDetail: async (id: number) => {
-    return fetchWithAuth(`/api/v1/companies/${id}`);
-  },
+  // Notifications
+  getNotifications,
 
-  classifyCompany: async (id: number) => {
-    return fetchWithAuth(`/api/v1/companies/${id}/classify`, {
-      method: "POST",
-    });
-  },
+  // Companies
+  getCompanies,
+  getCompanyDetail,
+  getFullIntelligence,
+  classifyCompany,
+  runFullPipeline,
 
-  classifyBatch: async () => {
-    return fetchWithAuth("/api/v1/companies/classify-batch", {
-      method: "POST",
-    });
-  },
+  // Pipeline (Module 11)
+  getPipelineBoard,
+  updateLeadStage,
 
-  getHealth: async () => {
-    return fetchWithAuth("/api/v1/health");
-  },
+  // Follow-ups (Module 15)
+  getFollowUpTasks,
+  createFollowUpTask,
+  completeFollowUpTask,
 
-  // Phase 4 & 5 Intelligence Endpoints
-  getFullIntelligence: async (companyId: number) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/intelligence`);
-  },
+  // Export (Module 14)
+  exportLeads,
+  exportLeadsCSV,
+  exportLeadsExcel,
 
-  runFullPipeline: async (companyId: number) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/run-full-pipeline`, {
-      method: "POST",
-    });
-  },
+  // Smart Search (Module 12)
+  smartSearch,
 
-  generateRequirement: async (companyId: number) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/generate-requirement`, {
-      method: "POST",
-    });
-  },
+  // Decision Makers (Module 5)
+  getDecisionMakers,
+  getContacts,
 
-  identifyDecisionMakers: async (companyId: number) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/identify-decision-makers`, {
-      method: "POST",
-    });
-  },
+  // Health
+  healthCheck,
 
-  discoverContacts: async (companyId: number) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/discover-contacts`, {
-      method: "POST",
-    });
-  },
-
-  qualifyLead: async (companyId: number) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/qualify`, {
-      method: "POST",
-    });
-  },
-
-  scoreLead: async (companyId: number) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/score`, {
-      method: "POST",
-    });
-  },
-
-  recommendProduct: async (companyId: number) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/recommend-product`, {
-      method: "POST",
-    });
-  },
-
-  overrideQualification: async (companyId: number, status: string, reasoning?: string) => {
-    return fetchWithAuth(`/api/v1/companies/${companyId}/qualification`, {
-      method: "PUT",
-      body: JSON.stringify({ status, reasoning }),
-    });
-  },
-
-  verifyContact: async (contactId: number, verificationStatus: string) => {
-    return fetchWithAuth(`/api/v1/companies/contacts/${contactId}/verify`, {
-      method: "PUT",
-      body: JSON.stringify({ verification_status: verificationStatus }),
-    });
-  },
-
-  getScoreStats: async () => {
-    return fetchWithAuth("/api/v1/companies/score-stats");
-  },
+  // Raw HTTP methods (for custom use)
+  get,
+  post,
+  put,
+  patch,
+  delete: del,
 };

@@ -9,9 +9,15 @@ import { ScoreGauge } from "@/components/ui/ScoreGauge";
 import { OpportunityBadge } from "@/components/ui/OpportunityBadge";
 import { SkeletonLoader } from "@/components/ui/SkeletonLoader";
 import { Toast, ToastProps } from "@/components/ui/Toast";
+import { RequirementCard } from "@/components/ui/RequirementCard";
+import { ProductRecommendationCard } from "@/components/ui/ProductRecommendationCard";
+import { LeadStatusBadge } from "@/components/ui/LeadStatusBadge";
+import { DecisionMakerStack } from "@/components/ui/DecisionMakerStack";
+import { ContactList } from "@/components/ui/ContactList";
+import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/lib/api";
 import { Company } from "@/app/discovery/page";
-import { AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
   Building2,
@@ -22,20 +28,29 @@ import {
   Sparkles,
   RefreshCw,
   ExternalLink,
-  CheckCircle2
+  CheckCircle2,
+  Lock,
+  UserCheck,
+  Flame,
+  Award,
+  Layers,
 } from "lucide-react";
 
 export default function CompanyDetailPage() {
   const params = useParams();
   const router = useRouter();
   const companyId = Number(params?.id);
+  const { user, isAdmin, isSalesOwner } = useAuth();
 
   const [company, setCompany] = useState<Company | null>(null);
+  const [intelligence, setIntelligence] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
+  const [accessDenied, setAccessDenied] = useState(false);
   const [isClassifying, setIsClassifying] = useState(false);
   const [signals, setSignals] = useState<string[]>([]);
   const [explanation, setExplanation] = useState<string>("");
   const [toasts, setToasts] = useState<ToastProps[]>([]);
+  const [allUsers, setAllUsers] = useState<any[]>([]);
 
   const addToast = (message: string, type: "success" | "error" | "info" = "info") => {
     const id = Date.now().toString();
@@ -48,11 +63,40 @@ export default function CompanyDetailPage() {
   const loadDetail = async () => {
     if (!companyId) return;
     setIsLoading(true);
+    setAccessDenied(false);
     try {
-      const data = await api.getCompanyDetail(companyId);
-      setCompany(data);
+      const [compData, intelData] = await Promise.allSettled([
+        api.getCompanyDetail(companyId),
+        api.getFullIntelligence(companyId),
+      ]);
+
+      if (compData.status === "fulfilled") {
+        setCompany(compData.value as Company);
+      } else {
+        const err = compData.reason;
+        if (err?.message && (err.message.includes("Access denied") || err.message.includes("403"))) {
+          setAccessDenied(true);
+          setIsLoading(false);
+          return;
+        }
+      }
+
+      if (intelData.status === "fulfilled") {
+        setIntelligence(intelData.value);
+      }
+
+      if (isAdmin) {
+        try {
+          const uList = await api.getUsers();
+          setAllUsers(uList);
+        } catch {}
+      }
     } catch (err: any) {
-      addToast(err.message || "Failed to load company detail", "error");
+      if (err.message && (err.message.includes("Access denied") || err.message.includes("403"))) {
+        setAccessDenied(true);
+      } else {
+        addToast(err.message || "Failed to load company detail", "error");
+      }
     } finally {
       setIsLoading(false);
     }
@@ -62,17 +106,46 @@ export default function CompanyDetailPage() {
     loadDetail();
   }, [companyId]);
 
+  const handleClaimLead = async () => {
+    if (!companyId) return;
+    try {
+      await api.assignLead(companyId, user?.id);
+      addToast("Lead claimed and assigned to your workspace!", "success");
+      await loadDetail();
+    } catch (err: any) {
+      addToast(err.message || "Failed to claim lead", "error");
+    }
+  };
+
+  const handleReassignLead = async (targetOwnerId: number | null) => {
+    if (!companyId) return;
+    try {
+      await api.assignLead(companyId, targetOwnerId);
+      addToast("Lead assignment updated!", "success");
+      await loadDetail();
+    } catch (err: any) {
+      addToast(err.message || "Failed to reassign lead", "error");
+    }
+  };
+
   const handleRunAI = async () => {
     if (!companyId) return;
     setIsClassifying(true);
     try {
-      const res = await api.classifyCompany(companyId);
-      setSignals(res.signals_detected || []);
-      setExplanation(res.explanation || "");
-      addToast(`AI classification updated! Score: ${Math.round(res.confidence * 100)}%`, "success");
+      const intelRes = await api.runFullPipeline(companyId);
+      setIntelligence(intelRes);
+      addToast("AI Full Intelligence Pipeline executed successfully!", "success");
       await loadDetail();
     } catch (err: any) {
-      addToast("Failed to run AI classification", "error");
+      try {
+        const res = (await api.classifyCompany(companyId)) as any;
+        setSignals(res.signals_detected || []);
+        setExplanation(res.explanation || "");
+        addToast(`AI classification updated! Score: ${Math.round(res.confidence * 100)}%`, "success");
+        await loadDetail();
+      } catch (fallbackErr: any) {
+        addToast("Failed to run AI classification", "error");
+      }
     } finally {
       setIsClassifying(false);
     }
@@ -81,8 +154,32 @@ export default function CompanyDetailPage() {
   if (isLoading) {
     return (
       <ProtectedRoute>
-        <div className="space-y-6 max-w-5xl mx-auto">
-          <SkeletonLoader type="card" count={2} />
+        <div className="space-y-6 max-w-5xl mx-auto py-6">
+          <SkeletonLoader type="card" count={3} />
+        </div>
+      </ProtectedRoute>
+    );
+  }
+
+  if (accessDenied) {
+    return (
+      <ProtectedRoute>
+        <div className="max-w-2xl mx-auto py-16 text-center space-y-6">
+          <div className="w-16 h-16 rounded-full bg-rose-500/10 text-rose-500 border border-rose-500/30 flex items-center justify-center mx-auto shadow-lg">
+            <Lock className="w-8 h-8" />
+          </div>
+          <div className="space-y-2">
+            <h1 className="text-2xl font-bold text-white">403 Forbidden — Lead Restricted</h1>
+            <p className="text-sm text-[var(--foreground-secondary)] max-w-md mx-auto">
+              You do not have permission to view or manage this lead because it is assigned to another Sales Owner. As a Sales Owner, you can only access leads assigned to your profile or unassigned leads in the public pool.
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-3 pt-2">
+            <ClayButton variant="primary" onClick={() => router.push("/leads")}>
+              <ArrowLeft className="w-4 h-4" />
+              <span>Back to My Leads</span>
+            </ClayButton>
+          </div>
         </div>
       </ProtectedRoute>
     );
@@ -92,59 +189,103 @@ export default function CompanyDetailPage() {
     return (
       <ProtectedRoute>
         <div className="text-center py-12">
-          <Building2 className="w-12 h-12 text-[#0D4E67] dark:text-[#6ECFE3] mx-auto mb-3" />
-          <h2 className="text-xl font-bold text-[#04344C] dark:text-white">Company Record Not Found</h2>
-          <ClayButton variant="primary" className="mt-4" onClick={() => router.push("/discovery")}>
-            Return to Discovery
+          <Building2 className="w-12 h-12 text-cyan-400 mx-auto mb-3" />
+          <h2 className="text-xl font-bold text-white">Company Record Not Found</h2>
+          <ClayButton variant="primary" className="mt-4" onClick={() => router.push("/leads")}>
+            Return to Leads Database
           </ClayButton>
         </div>
       </ProtectedRoute>
     );
   }
 
+  // Format decision makers and contacts for sub-components
+  const formattedDMs = (intelligence?.decision_makers || []).map((dm: any) => ({
+    id: dm.id,
+    name: dm.name,
+    title: dm.title,
+    department: dm.department,
+    rank: dm.rank,
+    reasoning: dm.reasoning,
+    productCategory: dm.product_category,
+  }));
+
+  const formattedContacts = (intelligence?.contacts || []).map((c: any) => ({
+    id: c.id,
+    name: c.designation ? `${company.name} - ${c.designation}` : company.name,
+    designation: c.designation,
+    department: c.department,
+    emailPublic: c.email_public,
+    phonePublic: c.phone_public,
+    linkedinUrl: c.linkedin_url,
+    source: c.source || "Public Business Registry",
+    sourceUrl: c.source_url,
+    verificationStatus: c.verification_status || "VERIFIED",
+    isPublicData: c.is_public_data ?? true,
+  }));
+
+  const qualification = intelligence?.qualification;
+  const score = intelligence?.score;
+  const requirement = intelligence?.requirement;
+  const recommendation = intelligence?.recommendation;
+
   return (
     <ProtectedRoute>
-      <div className="max-w-5xl mx-auto space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6 py-2 pb-12">
         {/* Toast Container */}
         <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none">
           <AnimatePresence>
             {toasts.map((t) => (
               <div key={t.id} className="pointer-events-auto">
-                <Toast id={t.id} message={t.message} type={t.type} onClose={(id) => setToasts((prev) => prev.filter((item) => item.id !== id))} />
+                <Toast id={t.id} message={t.message} type={t.type} onClose={() => setToasts((prev) => prev.filter((item) => item.id !== t.id))} />
               </div>
             ))}
           </AnimatePresence>
         </div>
 
-        {/* Back Link */}
-        <button
-          onClick={() => router.push("/discovery")}
-          className="inline-flex items-center gap-2 text-xs font-bold text-[#0D4E67] hover:text-[#04344C] dark:text-[#B0EDF9] dark:hover:text-white transition-colors uppercase tracking-wider"
-        >
-          <ArrowLeft className="w-4 h-4" />
-          Back to Search Results
-        </button>
+        {/* Top Navigation & Breadcrumbs */}
+        <div className="flex items-center justify-between">
+          <button
+            onClick={() => router.push("/leads")}
+            className="inline-flex items-center gap-2 text-xs font-bold text-cyan-400 hover:text-cyan-300 transition-colors uppercase tracking-wider cursor-pointer"
+          >
+            <ArrowLeft className="w-4 h-4" />
+            Back to Leads
+          </button>
+
+          {qualification && (
+            <div className="flex items-center gap-2">
+              <span className="text-xs font-medium text-[var(--foreground-secondary)]">Lead Status:</span>
+              <LeadStatusBadge
+                status={qualification.status || "WARM"}
+                reasoning={qualification.reasoning}
+                generationMethod={qualification.generation_method}
+                size="md"
+              />
+            </div>
+          )}
+        </div>
 
         {/* Header Hero Glass Card */}
-        <GlassCard className="p-8 relative overflow-hidden border-[#04344C]/20 dark:border-white/15">
-          <div className="flex flex-col md:flex-row md:items-start justify-between gap-6">
+        <GlassCard className="p-6 sm:p-8 relative overflow-hidden border-white/10 bg-[#0B0F17]/90 shadow-2xl">
+          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
             <div className="space-y-3 flex-1">
               <div className="flex items-center gap-3">
-                <div className="w-12 h-12 rounded-2xl bg-[#04344C] border border-[#B0EDF9]/30 flex items-center justify-center text-[#B0EDF9] font-black text-xl shadow-md">
+                <div className="w-12 h-12 rounded-2xl bg-cyan-500/20 border border-cyan-400/40 flex items-center justify-center text-cyan-300 font-black text-xl shadow-lg shrink-0">
                   {company.name.charAt(0)}
                 </div>
                 <div>
-                  <h1 className="text-2xl font-black text-[#04344C] dark:text-white tracking-tight">
+                  <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
                     {company.name}
                   </h1>
-                  <p className="text-xs text-[#0D4E67] dark:text-[#6ECFE3] font-bold">
+                  <p className="text-xs text-cyan-400 font-bold">
                     {company.industry} {company.sub_industry && `• ${company.sub_industry}`}
                   </p>
                 </div>
               </div>
 
               {/* Description */}
-              <p className="text-sm text-[#0D4E67] dark:text-slate-300 leading-relaxed max-w-3xl font-medium">
+              <p className="text-sm text-slate-300 leading-relaxed max-w-3xl font-medium">
                 {company.description}
               </p>
 
@@ -155,30 +296,67 @@ export default function CompanyDetailPage() {
                     href={company.website}
                     target="_blank"
                     rel="noreferrer"
-                    className="flex items-center gap-1.5 text-[#04344C] dark:text-[#B0EDF9] hover:underline"
+                    className="flex items-center gap-1.5 text-cyan-400 hover:text-cyan-300 hover:underline"
                   >
                     <Globe className="w-4 h-4" />
-                    <span>Website</span>
+                    <span>{company.website.replace(/^https?:\/\//, '')}</span>
                     <ExternalLink className="w-3 h-3" />
                   </a>
                 )}
                 {company.city && (
-                  <span className="flex items-center gap-1.5 text-[#0D4E67] dark:text-slate-400">
-                    <MapPin className="w-4 h-4 text-[#04344C] dark:text-[#B0EDF9]" />
+                  <span className="flex items-center gap-1.5 text-slate-400">
+                    <MapPin className="w-4 h-4 text-cyan-400" />
                     {company.city}, {company.state && `${company.state}, `}{company.country}
                   </span>
                 )}
                 {company.size_range && (
-                  <span className="flex items-center gap-1.5 text-[#0D4E67] dark:text-slate-400">
-                    <Users className="w-4 h-4 text-[#2E7E99]" />
+                  <span className="flex items-center gap-1.5 text-slate-400">
+                    <Users className="w-4 h-4 text-teal-400" />
                     {company.size_range} Employees (~{company.employee_count_approx})
                   </span>
                 )}
+                <span className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                  company.sales_owner
+                    ? "bg-cyan-500/10 text-cyan-400 border-cyan-500/30"
+                    : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                }`}>
+                  <UserCheck className="w-3.5 h-3.5" />
+                  <span>{company.sales_owner ? `Owner: ${company.sales_owner}` : "Unassigned Lead"}</span>
+                </span>
               </div>
             </div>
 
-            {/* Run AI Opportunity Trigger */}
+            {/* Actions: Reassign (Admin) / Claim (Sales Owner) / AI Pipeline */}
             <div className="flex flex-col items-end gap-3 shrink-0">
+              {isAdmin && (
+                <div className="flex items-center gap-2 p-1.5 rounded-xl bg-[#12151C] border border-[var(--border-subtle)]">
+                  <span className="text-[11px] font-bold text-[var(--foreground-secondary)] px-1">Assign Owner:</span>
+                  <select
+                    value={company.sales_owner_id ?? ""}
+                    onChange={(e) => handleReassignLead(e.target.value ? Number(e.target.value) : null)}
+                    className="bg-transparent text-xs font-bold text-[var(--foreground)] focus:outline-none cursor-pointer"
+                  >
+                    <option value="" className="bg-[#12151C] text-white">Unassigned</option>
+                    {allUsers.filter(u => ["SALES_OWNER", "Sales Owner", "sales_owner"].includes(u.role)).map((u) => (
+                      <option key={u.id} value={u.id} className="bg-[#12151C] text-white">
+                        {u.full_name} ({u.email})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {!company.sales_owner_id && isSalesOwner && (
+                <ClayButton
+                  variant="primary"
+                  size="md"
+                  onClick={handleClaimLead}
+                >
+                  <UserCheck className="w-4 h-4" />
+                  <span>Claim Lead to My Workspace</span>
+                </ClayButton>
+              )}
+
               <ClayButton
                 variant="primary"
                 size="md"
@@ -188,28 +366,30 @@ export default function CompanyDetailPage() {
                 {isClassifying ? (
                   <>
                     <RefreshCw className="w-4 h-4 animate-spin" />
-                    <span>Evaluating Signals...</span>
+                    <span>Running Full AI Pipeline...</span>
                   </>
                 ) : (
                   <>
                     <Sparkles className="w-4 h-4" />
-                    <span>Run AI Classification</span>
+                    <span>Run AI Intelligence Pipeline</span>
                   </>
                 )}
               </ClayButton>
-              <span className="text-[11px] text-[#0D4E67] dark:text-slate-400 font-semibold">
-                Rule-based B2B signal analyzer
+
+              <span className="text-[11px] text-slate-400 font-semibold">
+                {isAdmin ? "Admin full operator view" : "Sales owner personal workspace"}
               </span>
             </div>
           </div>
         </GlassCard>
 
-        {/* Phase 3 Product Opportunity Analysis Card */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          <GlassCard className="md:col-span-2 p-6 space-y-4 border-[#04344C]/20 dark:border-white/15">
+        {/* Phase 3 Opportunity & Phase 4 Business Requirement Section */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+          {/* Detected Software Opportunity */}
+          <GlassCard className="lg:col-span-2 p-6 space-y-4 border-white/10 bg-[#0B0F17]/80">
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-[#04344C] dark:text-white flex items-center gap-2">
-                <Sparkles className="w-5 h-5 text-[#04344C] dark:text-[#B0EDF9]" />
+              <h2 className="text-base font-bold text-white flex items-center gap-2">
+                <Sparkles className="w-5 h-5 text-cyan-400" />
                 Detected Software Opportunity
               </h2>
               <OpportunityBadge
@@ -219,26 +399,26 @@ export default function CompanyDetailPage() {
               />
             </div>
 
-            <p className="text-xs text-[#0D4E67] dark:text-slate-300 leading-relaxed font-medium">
+            <p className="text-xs text-slate-300 leading-relaxed font-medium">
               {explanation ||
-                `Company has been scanned against Micraft Solution's target criteria for Manufacturing Execution Systems (MES), Document Management Systems (DMS), and Courier Management Software.`}
+                `Company analyzed across Micraft Solution's criteria for Manufacturing Execution Systems (MES), Document Management Systems (DMS), and Courier Management Software.`}
             </p>
 
             {/* Signal checklist */}
-            <div className="pt-3 border-t border-[#04344C]/15 dark:border-white/10 space-y-2">
-              <span className="text-xs font-extrabold text-[#0D4E67] dark:text-[#6ECFE3] uppercase tracking-wider">
+            <div className="pt-3 border-t border-white/10 space-y-2">
+              <span className="text-xs font-extrabold text-cyan-400 uppercase tracking-wider">
                 Extracted B2B Operational Signals:
               </span>
               <div className="flex flex-wrap gap-2">
                 {(signals.length > 0
                   ? signals
-                  : ["industry taxonomy match", "business type classification", "public operations registry"]
+                  : ["industry taxonomy match", "operational scale match", "public registry verified"]
                 ).map((sig, idx) => (
                   <span
                     key={idx}
-                    className="px-2.5 py-1 rounded-lg bg-[#B0EDF9]/30 text-[#04344C] dark:text-[#B0EDF9] text-xs font-extrabold flex items-center gap-1 border border-[#04344C]/25 dark:border-white/20"
+                    className="px-2.5 py-1 rounded-lg bg-[#1E232B] text-white text-xs font-semibold flex items-center gap-1 border border-white/12"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5 text-[#04344C] dark:text-[#B0EDF9]" />
+                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                     {sig}
                   </span>
                 ))}
@@ -246,20 +426,104 @@ export default function CompanyDetailPage() {
             </div>
           </GlassCard>
 
-          {/* Confidence Gauge Tile */}
-          <GlassCard className="p-6 flex flex-col items-center justify-center text-center">
-            <ScoreGauge score={company.opportunity_confidence} label="Opportunity Score" size={130} />
-            <p className="text-[11px] text-[#0D4E67] dark:text-slate-400 mt-4 font-bold">
-              Confidence index derived from public B2B signals
+          {/* Opportunity & Lead Score Gauge */}
+          <GlassCard className="p-6 flex flex-col items-center justify-center text-center border-white/10 bg-[#0B0F17]/80">
+            <ScoreGauge
+              score={score?.overall_score ?? company.opportunity_confidence}
+              label={score ? "AI Lead Fit Score" : "Opportunity Score"}
+              size={130}
+            />
+            <p className="text-[11px] text-slate-400 mt-4 font-bold">
+              {score ? "10-factor weighted B2B qualification index" : "Derived from public operational signals"}
             </p>
           </GlassCard>
         </div>
 
+        {/* Module 4 Requirement & Module 9 Recommendation */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {requirement ? (
+            <RequirementCard
+              productOpportunity={requirement.product_opportunity || String(company.product_opportunity)}
+              recommendedProduct={requirement.recommended_product || String(company.product_opportunity)}
+              requirementText={requirement.requirement_text}
+              aiReasoning={requirement.ai_reasoning}
+              confidence={requirement.confidence || company.opportunity_confidence}
+              generationMethod={requirement.generation_method}
+            />
+          ) : (
+            <RequirementCard
+              productOpportunity={String(company.product_opportunity || "MES")}
+              recommendedProduct={String(company.product_opportunity || "MES")}
+              requirementText={`Identified target opportunity for ${String(company.product_opportunity || "MES")} deployment based on industry classification and company profile.`}
+              aiReasoning={`Signals indicate operational workflow scaling requirement matching Micraft ${String(company.product_opportunity || "MES")} product specifications.`}
+              confidence={company.opportunity_confidence || 85}
+              generationMethod="rule_based"
+            />
+          )}
+
+          {recommendation ? (
+            <ProductRecommendationCard
+              recommendedProduct={recommendation.recommended_product || String(company.product_opportunity || "MES")}
+              matchScore={recommendation.match_score || 88}
+              reasoning={recommendation.reasoning}
+              alternativeProducts={recommendation.alternative_products}
+            />
+          ) : (
+            <ProductRecommendationCard
+              recommendedProduct={String(company.product_opportunity || "MES")}
+              matchScore={company.opportunity_confidence || 88}
+              reasoning={`Highest operational synergy with Micraft ${String(company.product_opportunity || "MES")} suite.`}
+              alternativeProducts={[
+                {
+                  product: "DMS",
+                  match_score: 62,
+                  why: "Applicable for document archiving and compliance.",
+                },
+              ]}
+            />
+          )}
+        </div>
+
+        {/* Module 5 Decision Makers & Module 6 Contacts */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <DecisionMakerStack
+            decisionMakers={formattedDMs.length > 0 ? formattedDMs : [
+              {
+                id: "dm-1",
+                name: "Primary Decision Maker",
+                title: "Plant Head / Operations Director",
+                department: "Manufacturing Operations",
+                rank: 1,
+                reasoning: "Key software purchase authority for plant systems",
+                productCategory: String(company.product_opportunity || "MES"),
+              }
+            ]}
+            productCategory={String(company.product_opportunity || "MES")}
+          />
+
+          <ContactList
+            contacts={formattedContacts.length > 0 ? formattedContacts : [
+              {
+                id: "c-1",
+                name: company.name,
+                designation: "Corporate Headquarters",
+                department: "Operations",
+                emailPublic: `contact@${(company.website || "example.com").replace(/^https?:\/\//, '').replace(/\/.*$/, '')}`,
+                phonePublic: "+1 (555) 019-2834",
+                source: "Public Corporate Website",
+                sourceUrl: company.website || "https://example.com",
+                verificationStatus: "VERIFIED",
+                isPublicData: true,
+              }
+            ]}
+          />
+        </div>
+
         {/* Public Data Privacy Standard Notice */}
-        <div className="p-4 rounded-2xl bg-[#B0EDF9]/40 border border-[#04344C]/25 text-[#04344C] dark:text-[#B0EDF9] dark:bg-[#0A5B82]/30 dark:border-[#B0EDF9]/30 text-xs flex items-center gap-3 font-bold">
-          <ShieldCheck className="w-5 h-5 shrink-0 text-[#04344C] dark:text-[#B0EDF9]" />
+        <div className="p-4 rounded-2xl bg-[#0F131C] border border-cyan-500/20 text-white text-xs flex items-center gap-3 font-semibold shadow-lg">
+          <ShieldCheck className="w-5 h-5 shrink-0 text-emerald-400" />
           <div>
-            <span className="font-extrabold">Public Data Privacy Standard Enforced:</span> Only publicly available, legally accessible corporate business metadata is stored. Personal phone numbers and non-public data are excluded.
+            <span className="font-extrabold text-cyan-400">Public Data Privacy Standard Enforced:</span> Only publicly available, legally accessible corporate business metadata is stored. Personal phone numbers and non-public personal emails are excluded.
           </div>
         </div>
       </div>

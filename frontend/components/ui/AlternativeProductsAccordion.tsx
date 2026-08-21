@@ -14,9 +14,9 @@ interface AlternativeProductsAccordionProps {
 }
 
 const PRODUCT_COLORS: Record<string, string> = {
-  MES: "#88D20C",
-  DMS: "#00D9FF",
-  COURIER: "#FBBF24",
+  MES: "#D99E9B",
+  DMS: "#D4A574",
+  COURIER: "#A8B86D",
 };
 
 export function AlternativeProductsAccordion({ alternatives }: AlternativeProductsAccordionProps) {

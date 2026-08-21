@@ -76,19 +76,19 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
       {/* ── GLOBAL SINGLE BACKDROP LAYER FOR ALL MODALS & DIALOGS ── */}
       <AnimatePresence>
         {activeModal && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 overflow-x-hidden overflow-y-auto">
-            {/* Backdrop Blur & Dimming */}
+          <div className="fixed inset-0 z-[200] flex items-center justify-center p-4 sm:p-6 overflow-x-hidden overflow-y-auto">
+            {/* Backdrop Blur & Dimming Overlay */}
             <motion.div
               className="fixed inset-0"
               style={{
-                background: "rgba(15, 20, 32, 0.5)",
-                backdropFilter: "blur(8px)",
-                WebkitBackdropFilter: "blur(8px)",
+                background: "rgba(8, 11, 18, 0.65)",
+                backdropFilter: "blur(6px)",
+                WebkitBackdropFilter: "blur(6px)",
               }}
               initial={{ opacity: 0 }}
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
+              transition={{ duration: 0.14, ease: "linear" }}
               onClick={() => {
                 if (activeModal.options.closeOnBackdropClick !== false) {
                   closeModal(activeModal.id);
@@ -97,14 +97,14 @@ export function ModalProvider({ children }: { children: React.ReactNode }) {
               aria-label="Close background overlay"
             />
 
-            {/* Modal Content Layer */}
+            {/* Modal Container Layer */}
             <motion.div
               key={activeModal.id}
-              className="relative z-10 max-w-full my-auto"
-              initial={{ opacity: 0, y: 20, scale: 0.93 }}
+              className="relative z-10 max-w-full my-auto max-h-[90vh] flex flex-col transform-gpu"
+              initial={{ opacity: 0, y: 12, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
-              exit={{ opacity: 0, y: 12, scale: 0.95 }}
-              transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}
+              exit={{ opacity: 0, y: 8, scale: 0.97 }}
+              transition={{ duration: 0.15, ease: [0.16, 1, 0.3, 1] }}
               onClick={(e) => e.stopPropagation()}
             >
               {activeModal.content}

@@ -1,1 +1,2 @@
+@MIND.md
 @AGENTS.md
