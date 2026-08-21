@@ -566,6 +566,35 @@ Whenever an AI model makes changes to the repository:
     - Backend Pytest: 73/73 tests passing (`73 passed, 0 failed` in 9.27s).
     - Frontend Next.js Production Build: `npm run build` compiled 23/23 routes cleanly with zero static generation errors.
 
+- **2026-08-21**: **MILESTONE A: AI HYPER-PERSONALIZED OUTREACH ENGINE & COMMAND CENTER**:
+  - **1. Backend Outreach API & Schemas (`backend/app/models/outreach.py`, `backend/app/schemas/outreach.py`, `backend/app/api/outreach.py`)**:
+    - Implemented `GET /api/v1/outreach` for organization-wide & role-scoped draft listings with `company_name`, `decision_maker_name`, and `product_opportunity` metadata enrichment.
+    - Updated Pydantic schemas (`CompanyResponse`, `OutreachDraftRead`) to use modern Pydantic V2 `model_config = ConfigDict(from_attributes=True)`.
+    - Wired `POST /api/v1/leads/{id}/outreach/generate`, `GET /api/v1/leads/{id}/outreach`, and `PUT /api/v1/outreach/{id}` with full audit event logging (`OUTREACH_GENERATED`, `OUTREACH_SENT`).
+  - **2. Frontend Outreach UI & Component Suite (`frontend/components/ui/OutreachComposer.tsx`, `frontend/app/company/[id]/page.tsx`, `frontend/app/outreach/page.tsx`, `frontend/lib/api.ts`)**:
+    - Built `OutreachComposer` component allowing 1-click AI cold email generation, target decision-maker selection, live subject/body editor, strategic key selling points chips, clipboard copy, `mailto:` launcher, and past draft timeline.
+    - Embedded `OutreachComposer` directly into the Company Detail page (`/company/[id]`).
+    - Rebuilt `/outreach` into a live **AI Outreach Command Center** with KPI cards (Total Drafts, Sent, Pending), status filtering, real-time search, and split-view draft management.
+  - **3. Verification**:
+    - Backend Pytest: 73/73 tests passing (`73 passed, 0 failed` in 7.86s).
+    - Frontend Next.js Production Build: `npm run build` compiled 23/23 routes cleanly (`✓ Generating static pages (23/23)`).
+- **2026-08-21**: **CI/CD PIPELINE & PLAYWRIGHT SMOKE TEST SUITE REPAIR**:
+  - **1. GitHub Actions Workflow Optimization (`.github/workflows/ci.yml`)**:
+    - Configured explicit `PYTHONPATH: .` across all Python test and server execution steps to guarantee module resolution.
+    - Set up dependency caching for both `pip` (`backend/requirements.txt`) and `npm` (`frontend/package-lock.json`).
+    - Added automated pre-test database seeding in E2E job.
+    - Automated background FastAPI daemon startup with robust `/api/v1/health` curl readiness probes.
+    - Switched frontend E2E runner from dev-server hot reload mode to standalone production server (`next start -p 3001`), eliminating build worker timeouts and runner memory spikes.
+    - Configured automatic Playwright test report artifact uploads upon test failures.
+  - **2. E2E Test Credentials Alignment (`frontend/e2e/smoke.spec.ts`)**:
+    - Replaced outdated test password (`Admin@123`) with seeded admin credential (`Micraft2026!Admin`) across all 3 user journey test suites.
+    - Aligned URL navigation to `/company/1` for deep intelligence inspection.
+  - **3. Verification**:
+    - Backend Pytest: 73/73 tests passing (`73 passed, 0 failed` in 7.46s).
+    - Next.js Production Build: 23/23 static pages compiled successfully.
+
+
+
 
 
 

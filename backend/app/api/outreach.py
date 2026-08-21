@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 
 from app.core.database import get_db
 from app.api.auth import get_current_user, check_lead_access
-from app.models.user import User
+from app.models.user import User, UserRole
 from app.models.company import Company
 from app.models.intelligence import DecisionMaker, BusinessRequirement, ProductRecommendation
 from app.models.outreach import OutreachDraft
@@ -14,6 +14,19 @@ from app.services.llm_service import llm_service
 from app.services.audit_service import log_audit_event
 
 router = APIRouter()
+
+
+def _enrich_draft_read(draft: OutreachDraft, db: Session) -> OutreachDraftRead:
+    read_obj = OutreachDraftRead.model_validate(draft)
+    company = db.query(Company).filter(Company.id == draft.lead_id).first()
+    if company:
+        read_obj.company_name = company.name
+        read_obj.product_opportunity = str(company.product_opportunity.value if hasattr(company.product_opportunity, "value") else company.product_opportunity)
+    if draft.decision_maker_id:
+        dm = db.query(DecisionMaker).filter(DecisionMaker.id == draft.decision_maker_id).first()
+        if dm:
+            read_obj.decision_maker_name = dm.name
+    return read_obj
 
 
 @router.post("/leads/{lead_id}/outreach/generate", response_model=OutreachDraftRead)
@@ -113,9 +126,27 @@ def generate_lead_outreach_email(
         }
     )
 
-    draft_read = OutreachDraftRead.model_validate(draft)
+    draft_read = _enrich_draft_read(draft, db)
     draft_read.key_points = key_points
     return draft_read
+
+
+@router.get("/outreach", response_model=List[OutreachDraftRead])
+def list_all_outreach_drafts(
+    status_filter: Optional[str] = None,
+    limit: int = 50,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user)
+):
+    """List all outreach drafts across leads with role-based scoping."""
+    query = db.query(OutreachDraft).join(Company, OutreachDraft.lead_id == Company.id)
+    if current_user.role == UserRole.SALES_OWNER:
+        query = query.filter(Company.sales_owner_id == current_user.id)
+    if status_filter and status_filter.lower() != "all":
+        query = query.filter(OutreachDraft.status == status_filter.lower())
+
+    drafts = query.order_by(OutreachDraft.created_at.desc()).limit(limit).all()
+    return [_enrich_draft_read(d, db) for d in drafts]
 
 
 @router.get("/leads/{lead_id}/outreach", response_model=List[OutreachDraftRead])
@@ -135,7 +166,7 @@ def get_lead_outreach_history(
         OutreachDraft.lead_id == lead_id
     ).order_by(OutreachDraft.created_at.desc()).all()
 
-    return drafts
+    return [_enrich_draft_read(d, db) for d in drafts]
 
 
 @router.get("/outreach/{draft_id}", response_model=OutreachDraftRead)
@@ -153,7 +184,7 @@ def get_outreach_draft_detail(
     if company:
         check_lead_access(company, current_user)
 
-    return draft
+    return _enrich_draft_read(draft, db)
 
 
 @router.put("/outreach/{draft_id}", response_model=OutreachDraftRead)
@@ -201,4 +232,4 @@ def update_outreach_draft(
     draft.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(draft)
-    return draft
+    return _enrich_draft_read(draft, db)

@@ -1,6 +1,6 @@
 from datetime import datetime
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, ConfigDict
 
 
 class OutreachGenerateRequest(BaseModel):
@@ -25,6 +25,8 @@ class OutreachDraftRead(BaseModel):
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
     key_points: Optional[List[str]] = None
+    company_name: Optional[str] = None
+    decision_maker_name: Optional[str] = None
+    product_opportunity: Optional[str] = None
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)

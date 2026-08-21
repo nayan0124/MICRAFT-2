@@ -348,6 +348,42 @@ async function healthCheck() {
   return get(`/health`);
 }
 
+// ─── Module Outreach: Email Drafts & Outreach ─────────────────────────────────
+
+export interface OutreachDraftItem {
+  id: number;
+  lead_id: number;
+  decision_maker_id?: number | null;
+  subject: string;
+  body: string;
+  status: string;
+  generated_at?: string;
+  sent_at?: string;
+  created_at?: string;
+  updated_at?: string;
+  key_points?: string[];
+  company_name?: string;
+  decision_maker_name?: string;
+  product_opportunity?: string;
+}
+
+async function generateOutreachEmail(leadId: number, decisionMakerId?: number): Promise<OutreachDraftItem> {
+  return post<OutreachDraftItem>(`/leads/${leadId}/outreach/generate`, { decision_maker_id: decisionMakerId });
+}
+
+async function listAllOutreachDrafts(statusFilter?: string): Promise<OutreachDraftItem[]> {
+  const q = statusFilter && statusFilter !== "all" ? `?status_filter=${encodeURIComponent(statusFilter)}` : "";
+  return get<OutreachDraftItem[]>(`/outreach${q}`);
+}
+
+async function getOutreachDrafts(leadId: number): Promise<OutreachDraftItem[]> {
+  return get<OutreachDraftItem[]>(`/leads/${leadId}/outreach`);
+}
+
+async function updateOutreachDraft(draftId: number, data: { subject?: string; body?: string; status?: string }): Promise<OutreachDraftItem> {
+  return put<OutreachDraftItem>(`/outreach/${draftId}`, data);
+}
+
 // ─── Named export ─────────────────────────────────────────────────────────────
 
 export const api = {
@@ -371,6 +407,12 @@ export const api = {
 
   // Notifications
   getNotifications,
+
+  // Outreach Drafts
+  generateOutreachEmail,
+  listAllOutreachDrafts,
+  getOutreachDrafts,
+  updateOutreachDraft,
 
   // Companies
   getCompanies,

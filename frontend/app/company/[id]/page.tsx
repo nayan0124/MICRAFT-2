@@ -14,6 +14,7 @@ import { ProductRecommendationCard } from "@/components/ui/ProductRecommendation
 import { LeadStatusBadge } from "@/components/ui/LeadStatusBadge";
 import { DecisionMakerStack } from "@/components/ui/DecisionMakerStack";
 import { ContactList } from "@/components/ui/ContactList";
+import { OutreachComposer } from "@/components/ui/OutreachComposer";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/lib/api";
 import { Company } from "@/app/discovery/page";
@@ -518,6 +519,21 @@ export default function CompanyDetailPage() {
             ]}
           />
         </div>
+
+        {/* Milestone A: AI Hyper-Personalized Outreach Engine */}
+        <OutreachComposer
+          companyId={companyId}
+          companyName={company.name}
+          decisionMakers={(intelligence?.decision_makers || []).map((dm: any) => ({
+            id: dm.id,
+            name: dm.name,
+            title: dm.title,
+            department: dm.department,
+            rank: dm.rank,
+          }))}
+          productOpportunity={String(company.product_opportunity || "MES")}
+          onToast={(msg, type) => addToast(msg, type)}
+        />
 
         {/* Public Data Privacy Standard Notice */}
         <div className="p-4 rounded-2xl bg-[#0F131C] border border-cyan-500/20 text-white text-xs flex items-center gap-3 font-semibold shadow-lg">
