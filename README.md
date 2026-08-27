@@ -48,37 +48,38 @@ An AI-powered B2B sales intelligence platform that discovers companies, detects 
 
 ---
 
-## Quick Start (Local Setup)
+## Quick Start (Development with Hot Reload)
 
-### Option A: Docker Compose (Recommended)
+### Option A: One-Command Local Dev (Recommended for Windows)
 ```bash
-docker-compose up --build
-```
-- Frontend: `http://localhost:3000`
-- Backend API: `http://localhost:8000`
-- API Swagger Docs: `http://localhost:8000/docs`
-
-### Option B: Standalone Local Dev (Without Docker)
-
-#### 1. Start FastAPI Backend:
-```bash
-cd backend
-python -m venv .venv
-# On Windows PowerShell:
-.venv\Scripts\Activate.ps1
-# On Linux/macOS:
-source .venv/bin/activate
-
-pip install -r requirements.txt
-uvicorn app.main:app --reload --port 8000
-```
-
-#### 2. Start Next.js Frontend:
-```bash
-cd frontend
-npm install
+# Run from repository root:
+.\start-dev.ps1
+# OR using npm:
 npm run dev
 ```
+Both the FastAPI backend (with Uvicorn auto-reload) and the Next.js frontend (with Fast Refresh) start persistently and watch for changes in real time.
+
+### Option B: Docker Compose (Live Hot-Reload Development)
+```bash
+# Live sync enabled for both frontend and backend
+docker compose up
+```
+- Source code in `./frontend` and `./backend` is mounted live into the containers.
+- Next.js runs `npm run dev` with `WATCHPACK_POLLING=true`.
+- FastAPI runs `uvicorn app.main:app --reload`.
+
+### Option C: Containerized Production Mode
+```bash
+docker compose -f docker-compose.prod.yml up --build
+```
+
+---
+
+## Service Endpoints & Documentation
+- **Frontend UI**: `http://localhost:3000`
+- **Backend API**: `http://localhost:8000`
+- **Interactive Swagger Docs**: `http://localhost:8000/docs`
+- **WebSocket Pipeline**: `ws://localhost:8000/ws/pipeline`
 
 ---
 

@@ -243,7 +243,11 @@ MICRAFT 2/
 ├── MIND.md                           # <--- THIS FILE (AI Model Living Memory)
 ├── AGENTS.md                         # Agent instructions pointing to MIND.md
 ├── README.md                         # Project documentation & quickstart
-├── docker-compose.yml                # Multi-container setup (db, backend, frontend)
+├── package.json                      # Root workspace scripts (npm run dev, dev:backend, docker:dev, etc.)
+├── start-dev.ps1                     # Interactive Persistent Hot Reload Dev Server (FastAPI + Next.js)
+├── start-production.ps1              # Standalone Production Starter
+├── docker-compose.yml                # Live Hot-Reload Dev Setup (volume mounts, polling, uvicorn --reload)
+├── docker-compose.prod.yml           # Multi-stage Containerized Production Setup
 │
 ├── backend/                          # FastAPI Backend
 │   ├── Dockerfile
@@ -272,7 +276,8 @@ MICRAFT 2/
 │           └── intelligence.py       # Lead scoring engine & contact extraction logic
 │
 └── frontend/                         # Next.js Frontend (App Router)
-    ├── Dockerfile
+    ├── Dockerfile                    # Multi-stage production build
+    ├── Dockerfile.dev                # Development container with Fast Refresh
     ├── package.json
     ├── tailwind.config.ts
     ├── AGENTS.md / CLAUDE.md         # Framework sub-instructions
@@ -593,8 +598,106 @@ Whenever an AI model makes changes to the repository:
     - Backend Pytest: 73/73 tests passing (`73 passed, 0 failed` in 7.46s).
     - Next.js Production Build: 23/23 static pages compiled successfully.
 
+- **2026-08-27**: **MODULE 14 EXPORT 500 CRASH FIX & PERFORMANCE HARDENING**:
+  - **1. Null Safety & Attribute Fallbacks (`backend/app/api/export.py`)**:
+    - Rebuilt `_serialize_lead_row()` with complete null-safety fallbacks across all 21 export columns (`company_name`, `industry`, `location`, `website`, `product_opportunity`, `business_requirement`, `decision_maker`, `designation`, `department`, `business_email`, `business_phone`, `linkedin`, `lead_score`, `lead_priority`, `ai_lead_reason`, `source`, `source_url`, `sales_status`, `sales_owner`, `next_follow_up`, `remarks`).
+    - Implemented safe Enum unwrapping (`.value` / `.name`) for `ProductOpportunity`, `QualificationStatus`, `ContactSource`, and `LeadPriority`.
+    - Added `_clean_confidence()` percentage formatter resilient to `None`, division by zero, and float values (e.g. `0.98` -> `98%`).
+    - Added `_clean_datetime()` and `_clean_score()` with safe rounding and string coercion.
+  - **2. Eager Loading & Outer Joins (`joinedload`)**:
+    - Replaced sequential N+1 query loop (which executed 6 subqueries per company) with single-pass `joinedload(Company.business_requirements)`, `joinedload(Company.decision_makers).joinedload(DecisionMaker.contacts)`, `joinedload(Company.contacts)`, `joinedload(Company.lead_qualification)`, `joinedload(Company.lead_score)`, and `joinedload(Company.product_recommendation)`.
+    - Added batch pre-fetching of `FollowUpTask` by company ID set, reducing export query time from multiple seconds to ~140ms on large datasets.
+  - **3. Per-Row Error Isolation & XML / Excel Sanitization**:
+    - Wrapped lead row serialization in a per-row `try/except` block that logs individual bad records and substitutes safe fallback rows rather than causing a 500 failure for the entire export.
+    - Added `ILLEGAL_CHARACTERS_RE` sanitization and 32,000 character cell truncation to prevent openpyxl XML parsing errors on raw scraped strings.
+    - Added `openpyxl>=3.1.2` to `backend/requirements.txt`.
+  - **4. Comprehensive Test Suite (`backend/tests/test_export.py`)**:
+    - Expanded test suite to 9 tests covering CSV headers, XLSX generation and openpyxl structure validation, incomplete leads with all-null optional fields, zero-match queries, and PDF analytics export.
+  - **5. Verification**:
+    - Backend Pytest: 76/76 tests passing (`76 passed, 0 failed` in 16.96s).
+    - Verified live HTTP CSV & XLSX streaming with full 430+ lead datasets.
 
+- **2026-08-28**: **LIGHT MODE CONTRAST REPAIR & APP-WIDE SPEED / POLISH PASS**:
+  - **1. Light Mode WCAG AAA Contrast Tokens (`frontend/app/globals.css`, `frontend/tailwind.config.ts`)**:
+    - Standardized `.light` palette with high-contrast tokens: `--foreground: #0F172A;` (16.1:1 on white), `--foreground-secondary: #334155;` (9.6:1 on white), `--foreground-muted: #475569;` (7.1:1 on white), `--color-text-muted: #475569;`, `--card: #FFFFFF;`, `--card-border: #E2E8F0;`.
+    - Added mapped Tailwind color tokens (`foreground-secondary`, `foreground-muted`, `card-bg`, `card-border`, `border-subtle`, `border-strong`, `surface-elevated`).
+  - **2. Company Detail Page Light Mode & Polish Pass (`frontend/app/company/[id]/page.tsx`)**:
+    - Removed hardcoded dark classes (`text-slate-300`, `text-slate-400`, `text-white`, `bg-[#0B0F17]`), replacing them with theme-aware semantic tokens.
+    - Added floating slim sticky action bar when scrolled past hero section with company name, opportunity badge, J/K shortcut hints, and quick "Run AI Pipeline" button.
+    - Implemented progressive multi-stage AI pipeline execution with phase feedback (`Phase 1/3: Analyzing signals...`, `Phase 2/3: Evaluating fit...`, `Phase 3/3: Extracting contacts...`).
+    - Added keyboard navigation shortcuts: `J` for Next Lead, `K` for Previous Lead.
+    - Updated Owner reassignment selector to emit instant toast feedback.
+  - **3. Empty Score Gauge Handling (`frontend/components/ui/ScoreGauge.tsx`)**:
+    - Added `isUnscored` prop and explicit empty-state visual treatment (`"—"` and `"Not Scored"` sub-label) when leads have not yet undergone AI scoring.
+    - Replaced background ring with theme-responsive `text-slate-200 dark:text-white/10`.
+  - **4. Quick-Copy & High Contrast Contact Cards (`frontend/components/ui/ContactCard.tsx`)**:
+    - Added 1-click copy-to-clipboard for `emailPublic` and `phonePublic` with `Copy`/`Check` icon transitions and toast callbacks.
+    - Styled public business contact cards with `border-slate-200 dark:border-white/10` and high-contrast text.
+  - **5. Component Suite Contrast Harmonization**:
+    - Updated `RequirementCard.tsx`, `ProductRecommendationCard.tsx`, `DecisionMakerStack.tsx`, and `OutreachComposer.tsx` to use `bg-[var(--card)]` and high-contrast semantic typography.
+  - **6. Optimistic UI Updates & In-Memory Caching (`frontend/hooks/useUnifiedLeads.ts`, `frontend/lib/api.ts`)**:
+    - Added optimistic mutation `onMutate` with rollback handling in `useUpdateLeadStage()` for instant Kanban drag/advance.
+    - Added optimistic mutation in `useCompleteFollowUp()` for instant task completion.
+    - Added 60s in-memory client-side cache for idempotent GET requests in `api.ts` with automatic invalidation on mutations (`POST`, `PUT`, `PATCH`, `DELETE`).
+    - Added `prefetch={true}` to discovery cards, lead database rows, and pipeline kanban cards.
+  - **7. 404 Not Found Page (`frontend/app/not-found.tsx`)**:
+    - Added dedicated Next.js App Router 404 page with branded styling and direct links to Leads and Discovery.
+  - **8. Verification**:
+    - Frontend Typecheck: `npx tsc --noEmit` exited with code 0 (zero TypeScript errors).
+    - Backend Pytest: All 76 tests passing (`76 passed, 0 failed` in 16.88s).
 
+- **2026-08-28**: **DEV ENVIRONMENT HOT RELOAD & PERSISTENT SERVERS INFRASTRUCTURE**:
+  - **1. Docker Live Development Setup (`docker-compose.yml`, `frontend/Dockerfile.dev`, `docker-compose.prod.yml`)**:
+    - Converted default `docker-compose.yml` into a live-syncing dev orchestrator: mounted `./frontend:/app` and `./backend:/app` as live volumes, added anonymous volumes for `/app/node_modules` and `/app/.next`.
+    - Created `frontend/Dockerfile.dev` running `npm run dev` with `WATCHPACK_POLLING=true` and `CHOKIDAR_USEPOLLING=true` to ensure host filesystem event propagation across Docker mount boundaries.
+    - Updated backend service command to `uvicorn app.main:app --reload --reload-dir /app --host 0.0.0.0 --port 8000` with `WATCHFILES_FORCE_POLLING=true`.
+    - Created `docker-compose.prod.yml` to preserve isolated multi-stage production builds (`node server.js` and multi-worker uvicorn).
+  - **2. Next.js Webpack Watchpack Fallback (`frontend/next.config.mjs`)**:
+    - Added Webpack `watchOptions` polling (`poll: 1000, aggregateTimeout: 300`) when `WATCHPACK_POLLING=true` is enabled, guaranteeing fast refresh reliability on Windows/WSL/OneDrive storage.
+    - Added `/ws/:path*` reverse proxy rewrite to seamlessly route WebSocket pipeline connections in local dev.
+  - **3. Interactive Dev Script (`start-dev.ps1`) & Root Tooling (`package.json`)**:
+    - Created `start-dev.ps1` to launch both servers persistently with hot reload, automatic port conflict detection and cleanup, status dashboard, and clean Ctrl+C shutdown.
+    - Created root `package.json` with unified commands (`npm run dev`, `npm run dev:frontend`, `npm run dev:backend`, `npm run docker:dev`, `npm run docker:prod`, `npm run test:backend`).
+  - **4. Verification**:
+    - Verified backend Uvicorn auto-reload and route responses.
+    - Verified Next.js Fast Refresh compilation.
+    - Verified full 76-test pytest suite passing.
 
+- **2026-08-28**: **MODULE 14 EXPORT INTERACTIVE FIELD TOGGLES & COLUMN FILTERING**:
+  - **1. Frontend Interactive Field Selection (`frontend/app/reports/page.tsx`, `frontend/lib/api.ts`)**:
+    - Replaced static badges with interactive `<button>` toggle elements across all 21 field headers (`company_name`, `industry`, `business_type`, `employee_count`, `annual_revenue`, `street_address`, `city`, `state`, `postal_code`, `country`, `website_url`, `phone_number`, `contact_name`, `contact_title`, `contact_department`, `product_fit`, `fit_confidence`, `lead_score`, `buying_intent`, `source_url`, `collected_date`).
+    - Enforced mandatory inclusion for `company_name` via `REQUIRED_FIELDS` set (clicking required fields is a safe no-op with a distinct `required` badge).
+    - Added dynamic header counter ("INCLUDED X OF 21 FIELD HEADERS") and quick action buttons ("Select All" and "Clear Optional").
+    - Updated export handlers (`handleExport("csv")` and `handleExport("xlsx")`) to send `fields: Array.from(selectedFields)` in request payload.
+  - **2. Backend Dynamic Column Filtering (`backend/app/api/export.py`)**:
+    - Updated `ExportRequestPayload` with `fields: Optional[List[str]] = None` and `extra="ignore"`.
+    - Implemented `_extract_lead_dict(...)` returning a dictionary with both field keys and canonical header labels.
+    - Updated `_serialize_lead_row(...)` to take `columns: Optional[List[str]] = None` and serialize **only** the selected fields when specified, falling back to default 21 headers when omitted.
+    - Updated CSV streaming and openpyxl XLSX generation to output **only** the selected header columns and corresponding data cells.
+    - Added `fields` query parameter support in `GET /api/v1/export/leads/csv?fields=...`.
+  - **3. Verification & Testing**:
+    - Added unit test cases to `backend/tests/test_export.py` (`test_filtered_fields_csv_export`, `test_filtered_fields_xlsx_export`, `test_filtered_fields_get_query`). All 79 backend tests passing (`79 passed, 0 failed`).
+    - Added Journey 4 to `frontend/e2e/smoke.spec.ts` testing interactive field toggles, required company_name locking, and count updates.
+    - Frontend TypeScript check (`tsc`) passing with 0 errors.
 
+- **2026-08-28**: **MODULE 15 ANALYTICS VISUAL REDESIGN & SERVER-SIDE MATPLOTLIB PDF CHARTS**:
+  - **1. Frontend Visual Overhaul (`frontend/app/analytics/page.tsx`)**:
+    - Fixed Recharts bar chart tooltip artifact by overriding cursor fill with themed opacity `rgba(34, 211, 238, 0.08)` and created custom rich glass tooltip with item badges.
+    - Upgraded top KPI row with animated count-up numbers (`useCountUp`), trend badges (`↑ +12.4% vs last month`), embedded SVG sparklines, and dedicated glowing accents (Total Leads cyan, Hot Leads amber, Conversion Rate emerald, Avg Fit Score violet).
+    - Upgraded Lead Generation Velocity to `<AreaChart>` with gradient fills, smooth dots, and mount animation.
+    - Enhanced Product Fit Split donut chart with a prominent center lead counter and bidirectional hover interactions between legend rows and donut slices.
+    - Added Bar Chart gradient fills and rounded tops `radius={[8, 8, 0, 0]}` for sector breakdown.
+    - Added new core analytics sections:
+      - **Pipeline Conversion Funnel**: 6-stage funnel with step percentages and drop-off rates.
+      - **Lead Score Distribution**: 4-bucket histogram (0-25, 26-50, 51-75, 76-100) with ratio stats.
+      - **Top Performing Decision-Maker Roles**: Ranking cards with contact counts and HOT match rates.
+      - **Monthly Won vs Lost Trend**: 2-series bar chart tracking deal closure momentum.
+    - Added Framer Motion staggered entrance animations respecting `prefers-reduced-motion`.
+  - **2. Server-Side Static Chart Generation & PDF Export (`backend/app/services/chart_render_service.py`, `backend/app/api/analytics.py`, `backend/requirements.txt`)**:
+    - Added `matplotlib` to `backend/requirements.txt` and created `chart_render_service.py` to generate headless, high-DPI chart PNG images (line/area velocity, product fit donut, industry bar, pipeline funnel, and score distribution).
+    - Updated `_build_analytics_pdf_bytes` in `backend/app/api/analytics.py` to embed these generated PNG images directly into the ReportLab PDF document story alongside structured summary data tables.
+  - **3. Verification**:
+    - Ran all backend tests (`tests/test_export.py` and full test suite): 79/79 passed (`79 passed, 0 failed` in 12.56s).
+    - Ran frontend typecheck `tsc --noEmit`: 0 errors.
+    - Added Journey 5 to `frontend/e2e/smoke.spec.ts` for Analytics dashboard validation.
 
