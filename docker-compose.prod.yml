@@ -1,0 +1,124 @@
+version: '3.8'
+
+services:
+  db:
+    image: postgres:15-alpine
+    container_name: micraft_db_prod
+    restart: always
+    environment:
+      POSTGRES_USER: ${DB_USER:-micraft_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-micraft_password}
+      POSTGRES_DB: ${DB_NAME:-micraft_leads}
+    volumes:
+      - postgres_data_prod:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-micraft_user} -d ${DB_NAME:-micraft_leads}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - micraft_network
+    deploy:
+      resources:
+        limits:
+          cpus: '2'
+          memory: 2G
+        reservations:
+          cpus: '1'
+          memory: 1G
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      cache_from:
+        - backend:latest
+    image: micraft_backend:latest
+    container_name: micraft_backend_prod
+    restart: always
+    expose:
+      - "8000"
+    environment:
+      DATABASE_URL: postgresql://${DB_USER:-micraft_user}:${DB_PASSWORD:-micraft_password}@db:5432/${DB_NAME:-micraft_leads}
+      SECRET_KEY: ${SECRET_KEY:?error: SECRET_KEY not set}
+      ALGORITHM: HS256
+      ACCESS_TOKEN_EXPIRE_MINUTES: 30
+      PYTHONUNBUFFERED: "1"
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - micraft_network
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: '2'
+          memory: 1.5G
+        reservations:
+          cpus: '1'
+          memory: 1G
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 5
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      cache_from:
+        - frontend:latest
+    image: micraft_frontend:latest
+    container_name: micraft_frontend_prod
+    restart: always
+    expose:
+      - "3000"
+    environment:
+      INTERNAL_API_URL: http://backend:8000
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-http://localhost}
+      NODE_ENV: production
+    depends_on:
+      - backend
+    networks:
+      - micraft_network
+    deploy:
+      replicas: 1
+      resources:
+        limits:
+          cpus: '1'
+          memory: 1G
+        reservations:
+          cpus: '0.5'
+          memory: 512M
+      restart_policy:
+        condition: on-failure
+        delay: 5s
+        max_attempts: 5
+
+  # Optional: reverse proxy (uncomment and configure for production)
+  # nginx:
+  #   image: nginx:alpine
+  #   container_name: micraft_nginx
+  #   restart: always
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ./nginx.conf:/etc/nginx/nginx.conf:ro
+  #     - ./certs:/etc/nginx/certs:ro
+  #   depends_on:
+  #     - backend
+  #     - frontend
+  #   networks:
+  #     - micraft_network
+
+volumes:
+  postgres_data_prod:
+    driver: local
+
+networks:
+  micraft_network:
+    driver: bridge

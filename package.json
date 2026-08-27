@@ -1,0 +1,29 @@
+{
+  "name": "micraft-lead-intelligence-platform",
+  "version": "1.0.0",
+  "private": true,
+  "description": "AI-Powered B2B Sales Intelligence & Lead Qualification Platform for Micraft Solutions",
+  "scripts": {
+    "dev": "powershell -ExecutionPolicy Bypass -File ./start-dev.ps1",
+    "dev:frontend": "cd frontend && npm run dev",
+    "dev:backend": "cd backend && powershell -Command \"$env:PYTHONPATH='app'; & .\\.venv\\Scripts\\python.exe -m uvicorn app.main:app --reload --reload-dir app --host 0.0.0.0 --port 8000\"",
+    "docker:dev": "docker compose up",
+    "docker:dev:build": "docker compose up --build",
+    "docker:prod": "docker compose -f docker-compose.prod.yml up --build",
+    "docker:down": "docker compose down",
+    "build:frontend": "cd frontend && npm run build",
+    "test:backend": "cd backend && powershell -Command \"$env:PYTHONPATH='.'; & .\\.venv\\Scripts\\python.exe -m pytest tests\"",
+    "test:frontend": "cd frontend && npm run test:e2e",
+    "lint:frontend": "cd frontend && npm run lint",
+    "start:prod": "powershell -ExecutionPolicy Bypass -File ./start-production.ps1"
+  },
+  "keywords": [
+    "b2b",
+    "lead-intelligence",
+    "sales-ai",
+    "fastapi",
+    "nextjs"
+  ],
+  "author": "Micraft Solutions",
+  "license": "UNLICENSED"
+}
