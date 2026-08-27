@@ -89,11 +89,11 @@ export function ProductRecommendationCard({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className="glass-card p-5 space-y-4"
+      className="glass-card p-5 space-y-4 border border-slate-200 dark:border-white/10 bg-[var(--card)] shadow-md"
     >
       {/* Header */}
       <div className="flex items-center gap-2">
-        <Trophy className="w-4 h-4 text-amber-400" />
+        <Trophy className="w-4 h-4 text-amber-500 dark:text-amber-400" />
         <span className="text-xs font-extrabold text-[var(--foreground-secondary)] uppercase tracking-wider">
           AI Product Recommendation
         </span>
@@ -105,7 +105,7 @@ export function ProductRecommendationCard({
           <span className="text-3xl">{cfg.emoji}</span>
           <div>
             <div className="text-sm font-black" style={{ color: cfg.color }}>{recommendedProduct}</div>
-            <div className="text-xs text-muted-foreground font-semibold">{cfg.label}</div>
+            <div className="text-xs text-[var(--foreground-secondary)] font-semibold">{cfg.label}</div>
           </div>
           <div className="ml-auto">
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-black"
@@ -115,15 +115,15 @@ export function ProductRecommendationCard({
           </div>
         </div>
 
-        <p className="text-xs text-muted-foreground font-medium">{cfg.desc}</p>
+        <p className="text-xs text-[var(--foreground-secondary)] font-medium leading-relaxed">{cfg.desc}</p>
         <MatchScoreBar score={matchScore} color={cfg.color} />
       </div>
 
       {/* AI Reasoning */}
       {reasoning && (
-        <div className="flex items-start gap-2 p-3 bg-white/5 rounded-xl border border-white/10">
-          <Sparkles className="w-3.5 h-3.5 text-[#88D20C] flex-shrink-0 mt-0.5" />
-          <p className="text-xs text-muted-foreground font-medium leading-relaxed">{reasoning}</p>
+        <div className="flex items-start gap-2 p-3 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10">
+          <Sparkles className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 flex-shrink-0 mt-0.5" />
+          <p className="text-xs text-[var(--foreground-secondary)] font-medium leading-relaxed">{reasoning}</p>
         </div>
       )}
 
@@ -132,7 +132,7 @@ export function ProductRecommendationCard({
         <div>
           <button
             onClick={() => setShowAlts(!showAlts)}
-            className="flex items-center gap-1.5 text-xs font-extrabold text-[#88D20C] hover:text-[#7abe08] transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-600 dark:text-cyan-400 hover:underline transition-colors cursor-pointer"
           >
             {showAlts ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             Alternative Products ({alternativeProducts.length})
@@ -156,16 +156,16 @@ export function ProductRecommendationCard({
                       initial={{ opacity: 0, x: -6 }}
                       animate={{ opacity: 1, x: 0 }}
                       transition={{ delay: i * 0.07 }}
-                      className="p-3 rounded-xl border border-white/10 bg-white/3 space-y-2"
+                      className="p-3 rounded-xl border border-slate-200 dark:border-white/10 bg-slate-50 dark:bg-white/5 space-y-2"
                     >
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                           <span className="text-base">{altCfg.emoji}</span>
                           <span className="text-xs font-black" style={{ color: altCfg.color }}>{alt.product}</span>
                         </div>
-                        <span className="text-xs font-bold text-muted-foreground">{alt.match_score}% match</span>
+                        <span className="text-xs font-bold text-[var(--foreground-muted)]">{alt.match_score}% match</span>
                       </div>
-                      <div className="h-1.5 bg-white/10 rounded-full overflow-hidden">
+                      <div className="h-1.5 bg-slate-200 dark:bg-white/10 rounded-full overflow-hidden">
                         <motion.div
                           className="h-full rounded-full"
                           style={{ backgroundColor: altCfg.color }}
@@ -175,7 +175,7 @@ export function ProductRecommendationCard({
                         />
                       </div>
                       {alt.why && (
-                        <p className="text-[10px] text-muted-foreground font-medium">{alt.why}</p>
+                        <p className="text-[10px] text-[var(--foreground-muted)] font-medium">{alt.why}</p>
                       )}
                     </motion.div>
                   );

@@ -17,11 +17,23 @@ import {
   Activity,
   Layers,
 } from "lucide-react";
+import dynamic from "next/dynamic";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { PillButton } from "@/components/ui/PillButton";
 import { ChartTooltip } from "@/components/ui/ChartTooltip";
-import { AIEngine3D } from "@/components/hero/AIEngine3D";
 import { ResponsiveContainer, AreaChart, Area, PieChart, Pie, Cell, Tooltip } from "recharts";
+
+const AIEngine3D = dynamic(
+  () => import("@/components/hero/AIEngine3D").then((mod) => mod.AIEngine3D),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="h-64 flex items-center justify-center">
+        <div className="w-8 h-8 rounded-full border-2 border-cyan-500 border-t-transparent animate-spin" />
+      </div>
+    ),
+  }
+);
 
 export default function DashboardPage() {
   const [stats, setStats] = useState({

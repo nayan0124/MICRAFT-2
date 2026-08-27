@@ -17,7 +17,11 @@
     --foreground: #F5F7FA;
     --foreground-secondary: #94A3B8;
     --foreground-muted: #64748B;
-    --card: rgba(16, 22, 34, 0.65);
+    --color-text-primary: #F5F7FA;
+    --color-text-secondary: #94A3B8;
+    --color-text-muted: #94A3B8;
+    --color-text-subtle: #64748B;
+    --card: rgba(16, 22, 34, 0.75);
     --card-border: rgba(255, 255, 255, 0.08);
     --card-hover: rgba(255, 255, 255, 0.06);
     --accent-cyan: #22D3EE;
@@ -71,8 +75,12 @@
     --background: #F8FAFC;
     --background-secondary: #F1F5F9;
     --foreground: #0F172A;
-    --foreground-secondary: #475569;
-    --foreground-muted: #64748B;
+    --foreground-secondary: #334155;
+    --foreground-muted: #475569;
+    --color-text-primary: #0F172A;
+    --color-text-secondary: #334155;
+    --color-text-muted: #475569;
+    --color-text-subtle: #64748B;
     --card: #FFFFFF;
     --card-border: #E2E8F0;
     --card-hover: rgba(0, 0, 0, 0.03);
@@ -406,5 +414,15 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .shimmer-sweep { animation: none; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+  .shimmer-sweep {
+    animation: none !important;
+  }
 }

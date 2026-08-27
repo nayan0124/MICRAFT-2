@@ -150,42 +150,42 @@ export function OutreachComposer({
   )}&body=${encodeURIComponent(draftBody)}`;
 
   return (
-    <GlassCard className="p-6 space-y-6 border-white/10 bg-[#0B0F17]/90 shadow-2xl">
+    <GlassCard className="p-6 space-y-6 border border-slate-200 dark:border-white/10 bg-[var(--card)] shadow-2xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-white/10">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
         <div className="space-y-1">
-          <h2 className="text-lg font-bold text-white flex items-center gap-2">
-            <Send className="w-5 h-5 text-cyan-400" />
+          <h2 className="text-lg font-bold text-[var(--foreground)] flex items-center gap-2">
+            <Send className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
             <span>AI Hyper-Personalized Outreach Engine</span>
           </h2>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-[var(--foreground-secondary)] font-medium">
             Generate tailored B2B cold emails rooted in {companyName}&apos;s verified {productOpportunity} operational gaps.
           </p>
         </div>
 
         {/* Decision Maker Selector */}
         <div className="flex items-center gap-2">
-          <label className="text-xs font-semibold text-slate-300 flex items-center gap-1">
-            <User className="w-3.5 h-3.5 text-cyan-400" />
+          <label className="text-xs font-semibold text-[var(--foreground-secondary)] flex items-center gap-1">
+            <User className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
             Target:
           </label>
           <div className="relative">
             <select
               value={selectedDmId || ""}
               onChange={(e) => setSelectedDmId(Number(e.target.value) || undefined)}
-              className="appearance-none bg-[#101622] text-xs font-semibold text-white px-3 py-1.5 pr-8 rounded-xl border border-white/15 focus:outline-none focus:border-cyan-400"
+              className="appearance-none bg-slate-100 dark:bg-[#101622] text-xs font-semibold text-[var(--foreground)] px-3 py-1.5 pr-8 rounded-xl border border-slate-200 dark:border-white/15 focus:outline-none focus:border-cyan-500 cursor-pointer"
             >
               {decisionMakers.length > 0 ? (
                 decisionMakers.map((dm) => (
-                  <option key={dm.id} value={dm.id}>
+                  <option key={dm.id} value={dm.id} className="bg-[var(--card)] text-[var(--foreground)]">
                     {dm.name} ({dm.title})
                   </option>
                 ))
               ) : (
-                <option value="">Operations Executive</option>
+                <option value="" className="bg-[var(--card)] text-[var(--foreground)]">Operations Executive</option>
               )}
             </select>
-            <ChevronDown className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <ChevronDown className="w-3.5 h-3.5 text-[var(--foreground-muted)] absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           </div>
         </div>
       </div>
@@ -194,7 +194,7 @@ export function OutreachComposer({
       <div className="space-y-4">
         {/* Subject Line */}
         <div className="space-y-1.5">
-          <label className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
+          <label className="text-xs font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider">
             Subject Line
           </label>
           <input
@@ -206,22 +206,22 @@ export function OutreachComposer({
                 ? "Drafting contextual subject line..."
                 : `e.g. Modernizing ${companyName}'s manufacturing execution workflows`
             }
-            className="w-full bg-[#101622] text-sm font-semibold text-white px-4 py-2.5 rounded-xl border border-white/15 focus:outline-none focus:border-cyan-400 placeholder:text-slate-500"
+            className="w-full bg-slate-50 dark:bg-[#101622] text-sm font-semibold text-[var(--foreground)] px-4 py-2.5 rounded-xl border border-slate-200 dark:border-white/15 focus:outline-none focus:border-cyan-500 placeholder:text-[var(--foreground-muted)]"
           />
         </div>
 
         {/* Email Body */}
         <div className="space-y-1.5">
           <div className="flex items-center justify-between">
-            <label className="text-xs font-bold text-cyan-400 uppercase tracking-wider">
+            <label className="text-xs font-bold text-cyan-600 dark:text-cyan-400 uppercase tracking-wider">
               Email Body
             </label>
             {activeDraft && (
               <span
                 className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md uppercase ${
                   activeDraft.status === "sent"
-                    ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
-                    : "bg-cyan-500/20 text-cyan-400 border border-cyan-500/30"
+                    ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30"
+                    : "bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30"
                 }`}
               >
                 Status: {activeDraft.status}
@@ -237,14 +237,14 @@ export function OutreachComposer({
                 ? "AI analyzing operational signals and crafting personalized value proposition..."
                 : "Click 'Generate AI Outreach Draft' below to formulate a tailored cold email..."
             }
-            className="w-full bg-[#101622] text-xs sm:text-sm text-slate-200 leading-relaxed p-4 rounded-xl border border-white/15 focus:outline-none focus:border-cyan-400 font-mono placeholder:text-slate-500"
+            className="w-full bg-slate-50 dark:bg-[#101622] text-xs sm:text-sm text-[var(--foreground)] leading-relaxed p-4 rounded-xl border border-slate-200 dark:border-white/15 focus:outline-none focus:border-cyan-500 font-mono placeholder:text-[var(--foreground-muted)]"
           />
         </div>
 
         {/* Key Selling Points Pill Chips */}
         {activeDraft?.key_points && activeDraft.key_points.length > 0 && (
-          <div className="p-3 rounded-xl bg-cyan-950/30 border border-cyan-500/20 space-y-2">
-            <span className="text-[11px] font-bold text-cyan-400 flex items-center gap-1.5">
+          <div className="p-3 rounded-xl bg-cyan-500/10 border border-cyan-500/20 space-y-2">
+            <span className="text-[11px] font-bold text-cyan-700 dark:text-cyan-400 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5" />
               Strategic Angle &amp; Key Value Hooks:
             </span>
@@ -252,9 +252,9 @@ export function OutreachComposer({
               {activeDraft.key_points.map((pt, i) => (
                 <span
                   key={i}
-                  className="px-2.5 py-1 rounded-lg bg-cyan-900/40 text-cyan-200 text-xs font-medium border border-cyan-400/20 flex items-center gap-1"
+                  className="px-2.5 py-1 rounded-lg bg-cyan-100 dark:bg-cyan-900/40 text-cyan-800 dark:text-cyan-200 text-xs font-medium border border-cyan-400/30 flex items-center gap-1"
                 >
-                  <CheckCircle2 className="w-3 h-3 text-cyan-400" />
+                  <CheckCircle2 className="w-3 h-3 text-cyan-600 dark:text-cyan-400" />
                   {pt}
                 </span>
               ))}
@@ -286,15 +286,15 @@ export function OutreachComposer({
           {draftBody && (
             <div className="flex flex-wrap items-center gap-2">
               <ClayButton variant="ghost" size="sm" onClick={handleCopy}>
-                {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-emerald-500" /> : <Copy className="w-4 h-4" />}
                 <span>{copied ? "Copied!" : "Copy"}</span>
               </ClayButton>
 
               <a
                 href={mailtoLink}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-[#1E232B] hover:bg-[#2A313C] text-white border border-white/15 transition-all shadow-sm"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-slate-100 dark:bg-[#1E232B] hover:bg-slate-200 dark:hover:bg-[#2A313C] text-[var(--foreground)] border border-slate-200 dark:border-white/15 transition-all shadow-sm"
               >
-                <Mail className="w-3.5 h-3.5 text-cyan-400" />
+                <Mail className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
                 <span>Open in Mail</span>
               </a>
 
@@ -327,8 +327,8 @@ export function OutreachComposer({
 
       {/* Past Drafts History Timeline */}
       {pastDrafts.length > 1 && (
-        <div className="pt-4 border-t border-white/10 space-y-3">
-          <span className="text-xs font-extrabold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
+        <div className="pt-4 border-t border-slate-200 dark:border-white/10 space-y-3">
+          <span className="text-xs font-extrabold text-[var(--foreground-muted)] uppercase tracking-wider flex items-center gap-1.5">
             <Clock className="w-3.5 h-3.5" />
             Previous Drafts for {companyName} ({pastDrafts.length})
           </span>
@@ -343,21 +343,21 @@ export function OutreachComposer({
                 }}
                 className={`text-left p-3 rounded-xl border transition-all text-xs space-y-1 ${
                   activeDraft?.id === d.id
-                    ? "bg-cyan-950/40 border-cyan-400/40 text-white"
-                    : "bg-[#101622] border-white/10 hover:border-white/25 text-slate-300"
+                    ? "bg-cyan-500/10 border-cyan-500/40 text-[var(--foreground)]"
+                    : "bg-slate-50 dark:bg-[#101622] border-slate-200 dark:border-white/10 hover:border-cyan-500/30 text-[var(--foreground-secondary)]"
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-bold truncate max-w-[200px]">{d.subject}</span>
+                  <span className="font-bold truncate max-w-[200px] text-[var(--foreground)]">{d.subject}</span>
                   <span
                     className={`text-[9px] font-mono px-1.5 py-0.5 rounded ${
-                      d.status === "sent" ? "bg-emerald-500/20 text-emerald-300" : "bg-slate-700 text-slate-300"
+                      d.status === "sent" ? "bg-emerald-500/20 text-emerald-600 dark:text-emerald-300" : "bg-slate-200 dark:bg-slate-700 text-[var(--foreground-muted)]"
                     }`}
                   >
                     {d.status}
                   </span>
                 </div>
-                <p className="text-[11px] text-slate-400 truncate">{d.body.slice(0, 70)}...</p>
+                <p className="text-[11px] text-[var(--foreground-muted)] truncate">{d.body.slice(0, 70)}...</p>
               </button>
             ))}
           </div>

@@ -54,13 +54,13 @@ export function DecisionMakerStack({ decisionMakers, productCategory, loading = 
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className="glass-card p-4 space-y-3"
+      className="glass-card p-4 space-y-3 border border-slate-200 dark:border-white/10 bg-[var(--card)] shadow-md"
     >
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <UserCheck className="w-4 h-4" style={{ color: accent }} />
-          <span className="text-xs font-extrabold text-muted-foreground uppercase tracking-wider">
+          <span className="text-xs font-extrabold text-[var(--foreground-secondary)] uppercase tracking-wider">
             {productCategory} Decision-Makers
           </span>
         </div>
@@ -80,12 +80,12 @@ export function DecisionMakerStack({ decisionMakers, productCategory, loading = 
               #1
             </div>
             <div>
-              <div className="text-xs font-extrabold text-foreground">{primary.name || primary.title}</div>
-              <div className="text-[11px] text-muted-foreground font-semibold">{primary.title}</div>
+              <div className="text-xs font-extrabold text-[var(--foreground)]">{primary.name || primary.title}</div>
+              <div className="text-[11px] text-[var(--foreground-secondary)] font-semibold">{primary.title}</div>
             </div>
           </div>
           {primary.department && (
-            <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-bold">
+            <div className="flex items-center gap-1.5 text-[10px] text-[var(--foreground-muted)] font-bold">
               <Briefcase className="w-3 h-3" />
               {primary.department}
             </div>
@@ -99,7 +99,7 @@ export function DecisionMakerStack({ decisionMakers, productCategory, loading = 
             </a>
           )}
           {primary.reasoning && (
-            <p className="text-[10px] text-muted-foreground font-medium italic">{primary.reasoning}</p>
+            <p className="text-[10px] text-[var(--foreground-muted)] font-medium italic">{primary.reasoning}</p>
           )}
         </div>
       )}
@@ -109,7 +109,7 @@ export function DecisionMakerStack({ decisionMakers, productCategory, loading = 
         <>
           <button
             onClick={() => setShowAlts(!showAlts)}
-            className="flex items-center gap-1.5 text-xs font-extrabold transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs font-extrabold transition-colors cursor-pointer hover:underline"
             style={{ color: accent }}>
             {showAlts ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             Alternatives ({alts.length})
@@ -124,7 +124,7 @@ export function DecisionMakerStack({ decisionMakers, productCategory, loading = 
                 transition={{ duration: 0.22 }}
                 className="overflow-hidden space-y-2"
               >
-                <div className="text-[10px] text-muted-foreground font-bold uppercase tracking-wider pt-1 pb-0.5">
+                <div className="text-[10px] text-[var(--foreground-muted)] font-bold uppercase tracking-wider pt-1 pb-0.5">
                   Alternate Decision-Makers
                 </div>
                 {alts.map((dm, i) => (
@@ -133,12 +133,12 @@ export function DecisionMakerStack({ decisionMakers, productCategory, loading = 
                     initial={{ opacity: 0, x: -6 }}
                     animate={{ opacity: 1, x: 0 }}
                     transition={{ delay: i * 0.06 }}
-                    className="p-2.5 rounded-lg bg-white/5 border border-white/10 flex items-center gap-2"
+                    className="p-2.5 rounded-lg bg-slate-50 dark:bg-white/5 border border-slate-200 dark:border-white/10 flex items-center gap-2"
                   >
-                    <span className="text-[10px] font-black text-muted-foreground w-5">#{dm.rank}</span>
+                    <span className="text-[10px] font-black text-[var(--foreground-muted)] w-5">#{dm.rank}</span>
                     <div>
-                      <div className="text-xs font-bold text-foreground">{dm.name || dm.title}</div>
-                      <div className="text-[10px] text-muted-foreground">{dm.title}</div>
+                      <div className="text-xs font-bold text-[var(--foreground)]">{dm.name || dm.title}</div>
+                      <div className="text-[10px] text-[var(--foreground-muted)]">{dm.title}</div>
                     </div>
                   </motion.div>
                 ))}

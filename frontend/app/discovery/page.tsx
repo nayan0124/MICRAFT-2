@@ -287,7 +287,7 @@ export default function DiscoveryPage() {
                         {company.size_range || "200-500"} employees
                       </span>
 
-                      <Link href={`/company/${company.id}`}>
+                      <Link href={`/company/${company.id}`} prefetch={true}>
                         <ClayButton variant="ghost" size="sm">
                           <span>Details</span>
                           <ChevronRight className="w-3.5 h-3.5" />

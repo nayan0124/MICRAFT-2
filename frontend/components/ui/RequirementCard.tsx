@@ -81,18 +81,18 @@ export function RequirementCard({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.25, ease: "easeOut" }}
-      className="glass-card p-5 space-y-4 border border-white/10"
+      className="glass-card p-5 space-y-4 border border-slate-200 dark:border-white/10 bg-[var(--card)] shadow-md"
     >
       {/* Header */}
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1.5">
           <div className="flex items-center gap-2 flex-wrap">
-            <Sparkles className="w-4 h-4 text-cyan-400" />
+            <Sparkles className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
             <span className="text-xs font-extrabold text-[var(--foreground-secondary)] uppercase tracking-wider">
               Business Requirement
             </span>
             {isRuleBased && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-400 border border-amber-500/30">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30">
                 ⚠ Rule-based estimate
               </span>
             )}
@@ -106,7 +106,7 @@ export function RequirementCard({
       </div>
 
       {/* Requirement Text */}
-      <p className="text-sm text-foreground font-semibold leading-relaxed border-l-2 border-cyan-500/50 pl-3">
+      <p className="text-sm text-[var(--foreground)] font-semibold leading-relaxed border-l-2 border-cyan-500/70 pl-3">
         "{requirementText}"
       </p>
 
@@ -115,7 +115,7 @@ export function RequirementCard({
         <div>
           <button
             onClick={() => setExpanded(!expanded)}
-            className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-400 hover:text-cyan-300 transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 text-xs font-extrabold text-cyan-600 dark:text-cyan-400 hover:underline transition-colors cursor-pointer"
           >
             {expanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
             {expanded ? "Hide" : "Show"} AI Reasoning
@@ -129,7 +129,7 @@ export function RequirementCard({
                 transition={{ duration: 0.22, ease: "easeInOut" }}
                 className="overflow-hidden"
               >
-                <div className="mt-2.5 p-3 bg-white/5 rounded-xl border border-white/10 text-xs text-muted-foreground font-medium leading-relaxed">
+                <div className="mt-2.5 p-3 bg-slate-100 dark:bg-white/5 rounded-xl border border-slate-200 dark:border-white/10 text-xs text-[var(--foreground-secondary)] font-medium leading-relaxed">
                   {aiReasoning}
                 </div>
               </motion.div>

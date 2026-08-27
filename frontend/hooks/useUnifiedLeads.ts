@@ -43,7 +43,7 @@ export function usePipelineBoard(params?: { owner_scope?: string }) {
   });
 }
 
-// ─── Pipeline Stage Mutation Hook ─────────────────────────────────────────────
+// ─── Pipeline Stage Mutation Hook with Optimistic Updates ────────────────────
 
 export function useUpdateLeadStage() {
   const queryClient = useQueryClient();
@@ -51,8 +51,43 @@ export function useUpdateLeadStage() {
   return useMutation({
     mutationFn: ({ leadId, stage }: { leadId: number; stage: string }) =>
       api.updateLeadStage(leadId, stage),
-    onSuccess: () => {
-      // Invalidate pipeline board and leads list so UI instantly updates
+    onMutate: async ({ leadId, stage }) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.pipeline.all });
+      const previousData = queryClient.getQueriesData({ queryKey: queryKeys.pipeline.all });
+
+      queryClient.setQueriesData({ queryKey: queryKeys.pipeline.all }, (old: any) => {
+        if (!old || !old.board) return old;
+        const newBoard: Record<string, any[]> = {};
+        let movedLead: any = null;
+
+        for (const [stg, leads] of Object.entries(old.board)) {
+          newBoard[stg] = (leads as any[]).filter((l) => {
+            if (l.id === leadId || l.company_id === leadId) {
+              movedLead = { ...l, sales_stage: stage, stage: stage };
+              return false;
+            }
+            return true;
+          });
+        }
+
+        if (movedLead) {
+          if (!newBoard[stage]) newBoard[stage] = [];
+          newBoard[stage].push(movedLead);
+        }
+
+        return { ...old, board: newBoard };
+      });
+
+      return { previousData };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousData) {
+        for (const [queryKey, data] of context.previousData) {
+          queryClient.setQueryData(queryKey, data);
+        }
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.pipeline.all });
       queryClient.invalidateQueries({ queryKey: queryKeys.leads.all });
     },
@@ -66,17 +101,36 @@ export function useFollowUpTasks(params?: string | Record<string, string>) {
   return useQuery({
     queryKey: queryKeys.followUps.list(filterKey),
     queryFn: () => api.getFollowUpTasks(params),
+    staleTime: 60 * 1000,
   });
 }
 
-// ─── Follow-up Completion Mutation Hook ──────────────────────────────────────
+// ─── Follow-up Completion Mutation Hook with Optimistic Updates ──────────────
 
 export function useCompleteFollowUp() {
   const queryClient = useQueryClient();
 
   return useMutation({
     mutationFn: (taskId: number) => api.completeFollowUpTask(taskId),
-    onSuccess: () => {
+    onMutate: async (taskId) => {
+      await queryClient.cancelQueries({ queryKey: queryKeys.followUps.all });
+      const previousData = queryClient.getQueriesData({ queryKey: queryKeys.followUps.all });
+
+      queryClient.setQueriesData({ queryKey: queryKeys.followUps.all }, (old: any) => {
+        if (!Array.isArray(old)) return old;
+        return old.map((t: any) => (t.id === taskId ? { ...t, status: "COMPLETED", is_completed: true } : t));
+      });
+
+      return { previousData };
+    },
+    onError: (_err, _vars, context) => {
+      if (context?.previousData) {
+        for (const [queryKey, data] of context.previousData) {
+          queryClient.setQueryData(queryKey, data);
+        }
+      }
+    },
+    onSettled: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.followUps.all });
     },
   });

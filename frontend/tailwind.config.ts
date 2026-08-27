@@ -11,7 +11,16 @@ const config: Config = {
     extend: {
       colors: {
         background: "var(--background)",
+        "background-secondary": "var(--background-secondary)",
         foreground: "var(--foreground)",
+        "foreground-secondary": "var(--foreground-secondary)",
+        "foreground-muted": "var(--foreground-muted)",
+        "muted-foreground": "var(--foreground-muted)",
+        "card-bg": "var(--card)",
+        "card-border": "var(--card-border)",
+        "border-subtle": "var(--border-subtle)",
+        "border-strong": "var(--border-strong)",
+        "surface-elevated": "var(--surface-elevated)",
         glass: {
           base: "rgba(255, 255, 255, 0.03)",
           border: "rgba(255, 255, 255, 0.08)",

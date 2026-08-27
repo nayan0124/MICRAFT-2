@@ -302,7 +302,7 @@ export default function LeadsPage() {
                       Claim Lead
                     </button>
                   )}
-                  <Link href={`/company/${lead.id}`}>
+                  <Link href={`/company/${lead.id}`} prefetch={true}>
                     <button className="text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 cursor-pointer">
                       <span>Inspect</span>
                       <ArrowRight className="w-3.5 h-3.5" />
