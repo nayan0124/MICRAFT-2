@@ -1,3 +1,4 @@
+from typing import List, Dict, Any
 from sqlalchemy.orm import Session
 from app.models.user import User, UserRole
 from app.models.company import Company, ProductOpportunity
