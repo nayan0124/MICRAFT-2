@@ -93,17 +93,47 @@ async function handleResponse<T>(res: Response, url: string): Promise<T> {
 }
 
 
+// ─── In-Memory Client Cache (60s TTL) ─────────────────────────────────────────
+
+const apiCache = new Map<string, { timestamp: number; data: any }>();
+const CACHE_TTL_MS = 60 * 1000; // 60s
+
+export function clearApiCache(prefix?: string): void {
+  if (!prefix) {
+    apiCache.clear();
+    return;
+  }
+  for (const key of apiCache.keys()) {
+    if (key.startsWith(prefix)) {
+      apiCache.delete(key);
+    }
+  }
+}
+
 // ─── Core HTTP methods ────────────────────────────────────────────────────────
 
-async function get<T>(url: string, signal?: AbortSignal): Promise<T> {
+async function get<T>(url: string, signal?: AbortSignal, skipCache = false): Promise<T> {
+  const cacheKey = `${url}:${getStoredToken() || "anon"}`;
+  const cached = apiCache.get(cacheKey);
+  const now = Date.now();
+
+  if (!skipCache && cached && now - cached.timestamp < CACHE_TTL_MS) {
+    return cached.data as T;
+  }
+
   const res = await fetch(`${API_BASE}${url}`, {
     headers: getAuthHeaders(),
     signal,
   });
-  return handleResponse<T>(res, url);
+  const data = await handleResponse<T>(res, url);
+  if (!skipCache && data !== undefined) {
+    apiCache.set(cacheKey, { timestamp: now, data });
+  }
+  return data;
 }
 
 async function post<T>(url: string, data?: unknown): Promise<T> {
+  clearApiCache();
   const res = await fetch(`${API_BASE}${url}`, {
     method: "POST",
     headers: getMutationHeaders(),
@@ -113,6 +143,7 @@ async function post<T>(url: string, data?: unknown): Promise<T> {
 }
 
 async function put<T>(url: string, data?: unknown): Promise<T> {
+  clearApiCache();
   const res = await fetch(`${API_BASE}${url}`, {
     method: "PUT",
     headers: getMutationHeaders(),
@@ -122,6 +153,7 @@ async function put<T>(url: string, data?: unknown): Promise<T> {
 }
 
 async function patch<T>(url: string, data?: unknown): Promise<T> {
+  clearApiCache();
   const res = await fetch(`${API_BASE}${url}`, {
     method: "PATCH",
     headers: getMutationHeaders(),
@@ -131,6 +163,7 @@ async function patch<T>(url: string, data?: unknown): Promise<T> {
 }
 
 async function del<T>(url: string): Promise<T> {
+  clearApiCache();
   const res = await fetch(`${API_BASE}${url}`, {
     method: "DELETE",
     headers: getMutationHeaders(),
@@ -299,31 +332,35 @@ async function completeFollowUpTask(id: number) {
 
 // ─── Module 14: CSV/Excel Export ──────────────────────────────────────────────
 
-function exportLeadsCSV(params?: LeadListParams): void {
+function exportLeadsCSV(params?: LeadListParams & { fields?: string[] }): void {
   const token = getStoredToken();
-  const q = params ? "&" + new URLSearchParams(
-    Object.fromEntries(
-      Object.entries(params).filter(([, v]) => v !== undefined)
-        .map(([k, v]) => [k, String(v)])
-    )
-  ).toString() : "";
+  const fieldQuery = params?.fields && params.fields.length > 0 ? `&fields=${encodeURIComponent(params.fields.join(","))}` : "";
+  const filteredParams = params ? Object.fromEntries(
+    Object.entries(params)
+      .filter(([k, v]) => v !== undefined && k !== "fields")
+      .map(([k, v]) => [k, String(v)])
+  ) : {};
+  const q = new URLSearchParams(filteredParams).toString();
+  const queryStr = q ? `&${q}` : "";
   // Open in new tab — browser will trigger download
-  window.open(`${API_BASE}/leads/export/csv?format=csv${q}&token=${token ?? ""}`, "_blank");
+  window.open(`${API_BASE}/export/leads/csv?format=csv${fieldQuery}${queryStr}&token=${token ?? ""}`, "_blank");
 }
 
-function exportLeadsExcel(params?: LeadListParams): void {
+function exportLeadsExcel(params?: LeadListParams & { fields?: string[] }): void {
   const token = getStoredToken();
-  const q = params ? "&" + new URLSearchParams(
-    Object.fromEntries(
-      Object.entries(params).filter(([, v]) => v !== undefined)
-        .map(([k, v]) => [k, String(v)])
-    )
-  ).toString() : "";
-  window.open(`${API_BASE}/leads/export/csv?format=xlsx${q}&token=${token ?? ""}`, "_blank");
+  const fieldQuery = params?.fields && params.fields.length > 0 ? `&fields=${encodeURIComponent(params.fields.join(","))}` : "";
+  const filteredParams = params ? Object.fromEntries(
+    Object.entries(params)
+      .filter(([k, v]) => v !== undefined && k !== "fields")
+      .map(([k, v]) => [k, String(v)])
+  ) : {};
+  const q = new URLSearchParams(filteredParams).toString();
+  const queryStr = q ? `&${q}` : "";
+  window.open(`${API_BASE}/export/leads/csv?format=xlsx${fieldQuery}${queryStr}&token=${token ?? ""}`, "_blank");
 }
 
-function exportLeads(params?: { lead_ids?: number[]; format?: string; product?: string; industry?: string }) {
-  return post(`/leads/export`, params || { format: "csv" });
+function exportLeads(params?: { lead_ids?: number[]; format?: string; product?: string; industry?: string; fields?: string[] }) {
+  return post(`/export/leads`, params || { format: "csv" });
 }
 
 // ─── Module 12: Smart Search ──────────────────────────────────────────────────
