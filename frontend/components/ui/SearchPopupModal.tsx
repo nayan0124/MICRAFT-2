@@ -19,7 +19,7 @@ import {
   ShieldAlert,
 } from "lucide-react";
 import Link from "next/link";
-import { INITIAL_COMPANIES, CompanyLead } from "@/lib/mockData";
+import { api } from "@/lib/api";
 import { OpportunityBadge } from "./OpportunityBadge";
 
 export interface SearchPopupModalProps {
@@ -30,6 +30,8 @@ export interface SearchPopupModalProps {
 export function SearchPopupModal({ onClose, initialQuery = "" }: SearchPopupModalProps) {
   const [query, setQuery] = useState(initialQuery);
   const [selectedCategory, setSelectedCategory] = useState<"ALL" | "MES" | "DMS" | "COURIER">("ALL");
+  const [companies, setCompanies] = useState<any[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Focus input automatically on open
@@ -40,29 +42,33 @@ export function SearchPopupModal({ onClose, initialQuery = "" }: SearchPopupModa
     return () => clearTimeout(timer);
   }, []);
 
-  // Filter companies based on query & category
-  const filteredCompanies = INITIAL_COMPANIES.filter((company) => {
-    const q = query.toLowerCase().trim();
-    const categoryMatch = selectedCategory === "ALL" || company.productFit === selectedCategory;
+  useEffect(() => {
+    let active = true;
+    async function search() {
+      setIsLoading(true);
+      try {
+        const params: Record<string, string> = { limit: "10" };
+        if (query.trim()) params.q = query.trim();
+        if (selectedCategory !== "ALL") params.product_opportunity = selectedCategory;
+        const res = await api.getCompanies(params);
+        if (active) {
+          const list = Array.isArray(res) ? res : (res as any)?.companies || [];
+          setCompanies(list);
+        }
+      } catch {
+        if (active) setCompanies([]);
+      } finally {
+        if (active) setIsLoading(false);
+      }
+    }
+    const t = setTimeout(search, 200);
+    return () => {
+      active = false;
+      clearTimeout(t);
+    };
+  }, [query, selectedCategory]);
 
-    if (!q) return categoryMatch;
-
-    const nameMatch = company.name.toLowerCase().includes(q);
-    const industryMatch = company.industry.toLowerCase().includes(q);
-    const locationMatch = company.location.toLowerCase().includes(q);
-    const fitMatch = company.productFit.toLowerCase().includes(q);
-    const reqMatch = company.aiQualification.potentialRequirement?.toLowerCase().includes(q) || false;
-    const dmMatch = company.decisionMakers.some(
-      (dm) => dm.name.toLowerCase().includes(q) || dm.role.toLowerCase().includes(q)
-    );
-
-    return categoryMatch && (nameMatch || industryMatch || locationMatch || fitMatch || reqMatch || dmMatch);
-  });
-
-  // Extract decision makers from matching companies
-  const matchingContacts = filteredCompanies.flatMap((c) =>
-    c.decisionMakers.map((dm) => ({ ...dm, companyName: c.name, companyId: c.id }))
-  ).slice(0, 4);
+  const filteredCompanies = companies;
 
   return (
     <div className="w-[92vw] max-w-2xl bg-white dark:bg-[#12151C] border border-[#E2E8F0] dark:border-white/12 rounded-[24px] shadow-2xl dark:shadow-[0_24px_70px_rgba(0,0,0,0.8)] overflow-hidden text-[#0F172A] dark:text-white font-sans">
@@ -152,30 +158,30 @@ export function SearchPopupModal({ onClose, initialQuery = "" }: SearchPopupModa
                 {filteredCompanies.map((company) => (
                   <Link
                     key={company.id}
-                    href={`/lead/${company.id}`}
+                    href={`/company/${company.id}`}
                     onClick={onClose}
                     className="group block p-3.5 rounded-[16px] bg-[#F8FAFC] dark:bg-[#161A22] border border-[#E2E8F0] dark:border-white/12 hover:border-cyan-500/50 dark:hover:border-[#FF7B72]/50 transition-all"
                   >
                     <div className="flex items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
                         <div className="w-10 h-10 rounded-full bg-cyan-500/10 dark:bg-[#1E232B] text-cyan-700 dark:text-[#FF7B72] font-serif text-base font-bold flex items-center justify-center shrink-0 border border-cyan-500/20 dark:border-white/10 group-hover:scale-105 transition-transform">
-                          {company.name.charAt(0)}
+                          {company.name?.charAt(0) || "C"}
                         </div>
                         <div>
                           <div className="font-sans font-bold text-sm text-[#0F172A] dark:text-white flex items-center gap-2">
                             <span>{company.name}</span>
-                            <span className="text-xs font-normal text-[#64748B] dark:text-[#8B949E]">· {company.location}</span>
+                            <span className="text-xs font-normal text-[#64748B] dark:text-[#8B949E]">· {company.city || company.state || "India"}</span>
                           </div>
                           <p className="text-xs font-sans text-[#64748B] dark:text-[#8B949E] line-clamp-1 mt-0.5">
-                            {company.industry} — {company.aiQualification.potentialRequirement}
+                            {company.industry} {company.description ? `— ${company.description.slice(0, 60)}...` : ""}
                           </p>
                         </div>
                       </div>
 
                       <div className="flex items-center gap-3 shrink-0">
-                        <OpportunityBadge opportunity={company.productFit} />
+                        <OpportunityBadge opportunity={company.product_opportunity || company.productFit || "MES"} />
                         <span className="text-xs font-sans font-medium px-2.5 py-1 rounded-full bg-[#ECFDF5] dark:bg-[#1E232B] text-[#047857] dark:text-white border border-[#A7F3D0] dark:border-white/12">
-                          {company.leadScore}pt
+                          {company.lead_score_cached ?? company.leadScore ?? 80}pt
                         </span>
                         <ChevronRight className="w-4 h-4 text-[#94A3B8] dark:text-[#8B949E] group-hover:translate-x-1 transition-transform" />
                       </div>
@@ -184,31 +190,6 @@ export function SearchPopupModal({ onClose, initialQuery = "" }: SearchPopupModa
                 ))}
               </div>
             </div>
-
-            {/* ── KEY CONTACTS RESULTS ── */}
-            {matchingContacts.length > 0 && (
-              <div className="space-y-2 pt-2 border-t border-[#E2E8F0] dark:border-white/12">
-                <div className="text-xs font-sans text-[#64748B] dark:text-[#8B949E] uppercase tracking-wider px-1">
-                  Matched Key Decision Makers
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  {matchingContacts.map((dm) => (
-                    <Link
-                      key={dm.id}
-                      href={`/lead/${dm.companyId}`}
-                      onClick={onClose}
-                      className="p-3 rounded-[14px] bg-[#F8FAFC] dark:bg-[#161A22] border border-[#E2E8F0] dark:border-white/12 hover:border-cyan-500/50 dark:hover:border-[#FF7B72]/50 transition-all flex items-center justify-between font-sans text-xs"
-                    >
-                      <div>
-                        <p className="font-bold text-[#0F172A] dark:text-white">{dm.name}</p>
-                        <p className="text-[11px] text-[#64748B] dark:text-[#8B949E]">{dm.role} — {dm.companyName}</p>
-                      </div>
-                      <Users className="w-3.5 h-3.5 text-[#64748B] dark:text-[#8B949E]" />
-                    </Link>
-                  ))}
-                </div>
-              </div>
-            )}
           </>
         )}
       </div>

@@ -15,11 +15,20 @@ def classify_single_company(company_id: int, db: Session = Depends(get_db), curr
     if not company:
         raise HTTPException(status_code=404, detail="Company not found")
 
-    opp, confidence, signals, explanation = classifier_service.classify_company(company)
+    res = classifier_service.classify_company_deep(company)
+    opp = res["product_opportunity"]
+    confidence = res["opportunity_confidence"]
+    signals = res["signals_detected"]
+    explanation = res["explanation"]
+    extended_tags = res["extended_fit_tags"]
+    why = res["ai_reasoning_why"]
+    source_trail = res["ai_reasoning_source_trail"]
+    gen_method = res["generation_method"]
     
     # Update company record
     company.product_opportunity = opp
     company.opportunity_confidence = confidence
+    company.extended_fit_tags = extended_tags
     db.commit()
     db.refresh(company)
 
@@ -29,7 +38,11 @@ def classify_single_company(company_id: int, db: Session = Depends(get_db), curr
         "detected_opportunity": opp,
         "confidence": confidence,
         "signals_detected": signals,
-        "explanation": explanation
+        "explanation": explanation,
+        "extended_fit_tags": extended_tags,
+        "ai_reasoning_why": why,
+        "ai_reasoning_source_trail": source_trail,
+        "generation_method": gen_method
     }
 
 @router.post("/classify-batch", response_model=BatchClassificationResponse)
@@ -38,17 +51,22 @@ def classify_batch_companies(db: Session = Depends(get_db), current_user = Depen
     results = []
 
     for company in companies:
-        opp, confidence, signals, explanation = classifier_service.classify_company(company)
-        company.product_opportunity = opp
-        company.opportunity_confidence = confidence
+        res = classifier_service.classify_company_deep(company)
+        company.product_opportunity = res["product_opportunity"]
+        company.opportunity_confidence = res["opportunity_confidence"]
+        company.extended_fit_tags = res["extended_fit_tags"]
         
         results.append({
             "company_id": company.id,
             "company_name": company.name,
-            "detected_opportunity": opp,
-            "confidence": confidence,
-            "signals_detected": signals,
-            "explanation": explanation
+            "detected_opportunity": res["product_opportunity"],
+            "confidence": res["opportunity_confidence"],
+            "signals_detected": res["signals_detected"],
+            "explanation": res["explanation"],
+            "extended_fit_tags": res["extended_fit_tags"],
+            "ai_reasoning_why": res["ai_reasoning_why"],
+            "ai_reasoning_source_trail": res["ai_reasoning_source_trail"],
+            "generation_method": res["generation_method"]
         })
 
     db.commit()
@@ -57,3 +75,4 @@ def classify_batch_companies(db: Session = Depends(get_db), current_user = Depen
         "total_processed": len(results),
         "results": results
     }
+

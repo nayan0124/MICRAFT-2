@@ -63,6 +63,11 @@ export const queryKeys = {
   search: {
     smart: (query: string) => ["search", "smart", query] as const,
   },
+  // Dashboard Overview Aggregation
+  dashboard: {
+    all: ["dashboard"] as const,
+    summary: () => ["dashboard", "summary"] as const,
+  },
   // Auth
   auth: {
     me: ["auth", "me"] as const,

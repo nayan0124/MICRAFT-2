@@ -19,18 +19,12 @@ interface PaletteLead {
   overall_score?: number;
 }
 
-const DEFAULT_SUGGESTIONS: PaletteLead[] = [
-  { id: 1, name: "Apex Precision Dynamics", industry: "Manufacturing", city: "Detroit", product_opportunity: "MES", overall_score: 94 },
-  { id: 2, name: "Bharat Auto Component Group", industry: "Automotive", city: "Pune", product_opportunity: "DMS", overall_score: 89 },
-  { id: 3, name: "Swift Courier Logistics", industry: "Logistics", city: "Chicago", product_opportunity: "COURIER", overall_score: 91 },
-  { id: 4, name: "Mahindra Engineering Solutions", industry: "Industrial", city: "Chennai", product_opportunity: "MES", overall_score: 87 },
-  { id: 5, name: "Kalyani Precision Steels", industry: "Heavy Industry", city: "Pune", product_opportunity: "MES", overall_score: 85 },
-];
+const DEFAULT_SUGGESTIONS: PaletteLead[] = [];
 
 export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   const router = useRouter();
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<PaletteLead[]>(DEFAULT_SUGGESTIONS);
+  const [results, setResults] = useState<PaletteLead[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -40,9 +34,21 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
   useEffect(() => {
     if (isOpen) {
       setQuery("");
-      setResults(DEFAULT_SUGGESTIONS);
       setSelectedIndex(0);
       setTimeout(() => inputRef.current?.focus(), 50);
+
+      // Load initial real companies
+      api.getCompanies({ limit: 5 }).then((res: any) => {
+        const list = Array.isArray(res) ? res : res?.companies || [];
+        setResults(list.map((c: any) => ({
+          id: c.id,
+          name: c.name,
+          industry: c.industry,
+          city: c.city,
+          product_opportunity: c.product_opportunity,
+          overall_score: c.lead_score_cached ?? 80,
+        })));
+      }).catch(() => setResults([]));
     }
   }, [isOpen]);
 
@@ -53,7 +59,6 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
 
     if (!query.trim()) {
-      setResults(DEFAULT_SUGGESTIONS);
       setIsLoading(false);
       return;
     }
@@ -61,7 +66,7 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
     setIsLoading(true);
     debounceTimerRef.current = setTimeout(async () => {
       try {
-        const res = await api.getUnifiedLeads({ search: query, limit: 8 });
+        const res = await api.getUnifiedLeads({ q: query, limit: 8 });
         if (res && res.leads && res.leads.length > 0) {
           const mapped: PaletteLead[] = res.leads.map((l: any) => ({
             id: l.id,
@@ -73,30 +78,15 @@ export function CommandPalette({ isOpen, onClose }: CommandPaletteProps) {
           }));
           setResults(mapped);
         } else {
-          // Local fallback filter
-          const localFiltered = DEFAULT_SUGGESTIONS.filter(
-            (item) =>
-              item.name.toLowerCase().includes(query.toLowerCase()) ||
-              item.industry.toLowerCase().includes(query.toLowerCase()) ||
-              (item.product_opportunity && item.product_opportunity.toLowerCase().includes(query.toLowerCase())) ||
-              (item.city && item.city.toLowerCase().includes(query.toLowerCase()))
-          );
-          setResults(localFiltered);
+          setResults([]);
         }
       } catch (e) {
-        // Fallback filter
-        const localFiltered = DEFAULT_SUGGESTIONS.filter(
-          (item) =>
-            item.name.toLowerCase().includes(query.toLowerCase()) ||
-            item.industry.toLowerCase().includes(query.toLowerCase()) ||
-            (item.product_opportunity && item.product_opportunity.toLowerCase().includes(query.toLowerCase()))
-        );
-        setResults(localFiltered);
+        setResults([]);
       } finally {
         setIsLoading(false);
         setSelectedIndex(0);
       }
-    }, 300);
+    }, 250);
 
     return () => {
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);

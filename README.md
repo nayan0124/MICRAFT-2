@@ -84,5 +84,5 @@ docker compose -f docker-compose.prod.yml up --build
 ---
 
 ## Default Dev Credentials
-- **Admin**: `admin@micraft.sol` / `Micraft2026!Admin`
-- **Sales Owner**: `sales@micraft.sol` / `Micraft2026!Sales`
+- **Admin**: `admin@micraft.solutions` / `Micraft2026!Admin`
+- **Sales Owner**: `sales@micraft.solutions` / `Micraft2026!Sales`

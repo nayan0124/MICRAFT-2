@@ -5,13 +5,25 @@ from jose import jwt, JWTError
 from passlib.context import CryptContext
 from app.core.config import settings
 
+import bcrypt
+
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    return pwd_context.verify(plain_password, hashed_password)
+    try:
+        hashed_bytes = hashed_password.encode("utf-8") if isinstance(hashed_password, str) else hashed_password
+        plain_bytes = plain_password.encode("utf-8")[:72]
+        return bcrypt.checkpw(plain_bytes, hashed_bytes)
+    except Exception:
+        try:
+            return pwd_context.verify(plain_password, hashed_password)
+        except Exception:
+            return False
 
 def get_password_hash(password: str) -> str:
-    return pwd_context.hash(password)
+    plain_bytes = password.encode("utf-8")[:72]
+    salt = bcrypt.gensalt()
+    return bcrypt.hashpw(plain_bytes, salt).decode("utf-8")
 
 def hash_token(token: str) -> str:
     """Returns SHA-256 hash of a refresh token for safe storage in DB."""

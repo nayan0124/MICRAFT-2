@@ -80,8 +80,16 @@ export function DecisionMakerStack({ decisionMakers, productCategory, loading = 
               #1
             </div>
             <div>
-              <div className="text-xs font-extrabold text-[var(--foreground)]">{primary.name || primary.title}</div>
-              <div className="text-[11px] text-[var(--foreground-secondary)] font-semibold">{primary.title}</div>
+              <div className="text-xs font-extrabold text-[var(--foreground)]">
+                {primary.name ? primary.name : primary.title}
+              </div>
+              {primary.name ? (
+                <div className="text-[11px] text-[var(--foreground-secondary)] font-semibold">{primary.title}</div>
+              ) : (
+                <div className="text-[10px] text-amber-600 dark:text-amber-400 font-semibold">
+                  Corporate Role Target · Unassigned
+                </div>
+              )}
             </div>
           </div>
           {primary.department && (
@@ -137,8 +145,10 @@ export function DecisionMakerStack({ decisionMakers, productCategory, loading = 
                   >
                     <span className="text-[10px] font-black text-[var(--foreground-muted)] w-5">#{dm.rank}</span>
                     <div>
-                      <div className="text-xs font-bold text-[var(--foreground)]">{dm.name || dm.title}</div>
-                      <div className="text-[10px] text-[var(--foreground-muted)]">{dm.title}</div>
+                      <div className="text-xs font-bold text-[var(--foreground)]">{dm.name ? dm.name : dm.title}</div>
+                      <div className="text-[10px] text-[var(--foreground-muted)]">
+                        {dm.name ? dm.title : (dm.department || "Alternate Corporate Authority")}
+                      </div>
                     </div>
                   </motion.div>
                 ))}

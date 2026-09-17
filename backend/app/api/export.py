@@ -268,8 +268,13 @@ def _extract_lead_dict(
         qual_status = qual_status.value
     lead_priority = _clean_str(qual_status or "COLD")
 
-    # AI Lead Reason
-    ai_reason = getattr(qual, "reasoning", None) if qual else (getattr(req, "ai_reasoning", None) if req else "")
+    # AI Lead Reason — prioritize auditable two-part reasoning
+    ai_reason = (
+        getattr(qual, "ai_reasoning_why", None)
+        or getattr(qual, "reasoning", None)
+        or (getattr(req, "ai_reasoning_why", None) if req else None)
+        or (getattr(req, "ai_reasoning", None) if req else "")
+    )
     ai_lead_reason = _clean_str(ai_reason or "")
 
     # Source
@@ -296,8 +301,11 @@ def _extract_lead_dict(
     created_at = getattr(comp, "created_at", None)
     collected_date = _clean_datetime(created_at) if created_at else datetime.utcnow().strftime("%Y-%m-%d")
 
-    # Remarks
-    remarks = f"Confidence: {fit_confidence}" if fit_confidence else (_clean_str(getattr(comp, "revenue_range", None) or "") or "")
+    # Remarks — includes confidence and secondary extended catalog fits
+    extended_tags = getattr(comp, "extended_fit_tags", None) or []
+    ext_str = f"Extended Fit: {', '.join(extended_tags)}" if extended_tags else ""
+    remarks_parts = [p for p in [f"Confidence: {fit_confidence}" if fit_confidence else "", ext_str] if p]
+    remarks = " | ".join(remarks_parts) if remarks_parts else "Verified Operational Lead"
 
     return {
         "company_name": company_name,

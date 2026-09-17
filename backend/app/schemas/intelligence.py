@@ -1,5 +1,5 @@
 from typing import Optional, List
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 from app.models.intelligence import (
     ProductOpportunityEnum, QualificationStatus,
@@ -16,6 +16,9 @@ class BusinessRequirementOut(BaseModel):
     requirement_text: str
     recommended_product: ProductOpportunityEnum
     ai_reasoning: Optional[str] = None
+    # Two-part auditable reasoning — never merged into one field
+    ai_reasoning_why: Optional[str] = None
+    ai_reasoning_source_trail: Optional[str] = None
     confidence: int
     generation_method: str = "rule_based"
     created_at: datetime
@@ -69,6 +72,38 @@ class ContactOut(BaseModel):
     model_config = {"from_attributes": True}
 
 
+class ContactCreateManual(BaseModel):
+    decision_maker_id: Optional[int] = None
+    name: Optional[str] = "Corporate Desk"
+    designation: Optional[str] = None
+    department: Optional[str] = None
+    email_public: Optional[str] = None
+    phone_public: Optional[str] = None
+    linkedin_url: Optional[str] = None
+    source: ContactSource = ContactSource.COMPANY_WEBSITE
+    source_url: str = Field(..., description="Mandatory public URL where contact was sourced")
+    is_public_data: bool = True
+
+    @field_validator("email_public")
+    @classmethod
+    def validate_corporate_email(cls, v: Optional[str]) -> Optional[str]:
+        if not v:
+            return v
+        v = v.strip().lower()
+        forbidden_domains = {
+            "gmail.com", "yahoo.com", "hotmail.com", "outlook.com",
+            "icloud.com", "protonmail.com", "rediffmail.com", "live.com",
+            "aol.com", "mail.com", "zohomail.com", "yandex.com",
+        }
+        domain = v.split("@")[-1] if "@" in v else ""
+        if domain in forbidden_domains:
+            raise ValueError(
+                f"Personal consumer email domain '{domain}' is rejected. "
+                "Only publicly listed business/corporate emails are permitted (Module 6 compliance)."
+            )
+        return v
+
+
 class ContactVerifyUpdate(BaseModel):
     verification_status: VerificationStatus
 
@@ -80,6 +115,9 @@ class LeadQualificationOut(BaseModel):
     company_id: int
     status: QualificationStatus
     reasoning: Optional[str] = None
+    # Two-part auditable reasoning — never merged into one field
+    ai_reasoning_why: Optional[str] = None
+    ai_reasoning_source_trail: Optional[str] = None
     generation_method: str = "rule_based"
     created_at: datetime
     updated_at: datetime

@@ -16,8 +16,9 @@ from app.models.intelligence import (
     LeadQualification, LeadScore, ProductRecommendation,
     ProductOpportunityEnum, QualificationStatus, VerificationStatus,
 )
+from datetime import datetime
 from app.schemas.intelligence import (
-    BusinessRequirementOut, DecisionMakerOut, ContactOut,
+    BusinessRequirementOut, DecisionMakerOut, ContactOut, ContactCreateManual,
     LeadQualificationOut, LeadQualificationOverride,
     LeadScoreOut, ScoreStatsOut,
     ProductRecommendationOut, ProductRecommendationOverride,
@@ -158,6 +159,36 @@ def get_contacts(
         except ValueError:
             raise HTTPException(status_code=400, detail=f"Invalid verification status: {verification}")
     return query.all()
+
+
+@router.post("/{company_id}/contacts", response_model=ContactOut, status_code=http_status.HTTP_201_CREATED, tags=["Module 6 - Contacts"])
+def create_contact(
+    company_id: int,
+    payload: ContactCreateManual,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Manually register a verified public corporate contact for a company (Module 6)."""
+    company = _get_company_or_404(company_id, db, current_user)
+    contact = Contact(
+        company_id=company.id,
+        decision_maker_id=payload.decision_maker_id,
+        name=payload.name or "Corporate Desk",
+        designation=payload.designation,
+        department=payload.department,
+        email_public=payload.email_public,
+        phone_public=payload.phone_public,
+        linkedin_url=payload.linkedin_url,
+        source=payload.source,
+        source_url=payload.source_url,
+        verification_status=payload.verification_status,
+        is_public_data=payload.is_public_data,
+        date_discovered=datetime.utcnow(),
+    )
+    db.add(contact)
+    db.commit()
+    db.refresh(contact)
+    return contact
 
 
 @router.put("/contacts/{contact_id}/verify", response_model=ContactOut, tags=["Module 6 - Contacts"])

@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from "react";
-import { Factory, FileText, Truck, Sparkles, CheckCircle, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { Factory, FileText, Truck, Sparkles, CheckCircle, ShieldCheck, ArrowRight } from "lucide-react";
 import { motion } from "framer-motion";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { ResponsiveContainer, RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar, Tooltip } from "recharts";
@@ -171,6 +172,15 @@ export default function OpportunitiesPage() {
                   <CheckCircle className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                   <span>High buying intent score</span>
                 </div>
+              </div>
+
+              <div className="pt-2">
+                <Link href={`/leads?product=${activeTab.toUpperCase()}`}>
+                  <button className="w-full py-2.5 px-4 rounded-xl text-xs font-bold bg-cyan-500 hover:bg-cyan-400 text-slate-950 flex items-center justify-center gap-2 shadow-[0_0_15px_rgba(34,211,238,0.3)] cursor-pointer transition-all">
+                    <span>View {activeTab.toUpperCase()} Qualified Leads</span>
+                    <ArrowRight className="w-4 h-4" />
+                  </button>
+                </Link>
               </div>
             </div>
           </GlassCard>

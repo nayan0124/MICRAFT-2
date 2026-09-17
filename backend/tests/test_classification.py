@@ -20,6 +20,37 @@ class TestClassificationEndpoint:
         for company in companies:
             assert "product_opportunity" in company or "id" in company
 
+    def test_classify_deep_reasoning_and_extended_tags(self, client, auth_headers, db):
+        """Verify classification returns two-part reasoning and extended product fits."""
+        from app.models.company import Company, ProductOpportunity
+
+        comp = Company(
+            lead_id="MC-OPP-TEST",
+            name="Chakan Precision Machining Works",
+            industry="Automotive Manufacturing",
+            city="Pune",
+            state="Maharashtra",
+            description="High precision automotive components, CNC lathe turning, and warehouse storage.",
+            raw_data={"machinery": ["CNC Lathe", "CMM Inspection", "WMS Controlled Racks"]},
+            product_opportunity=ProductOpportunity.PENDING,
+            opportunity_confidence=0.0,
+            sales_stage="NEW_LEAD"
+        )
+        db.add(comp)
+        db.commit()
+        db.refresh(comp)
+
+        res = client.post(f"/api/v1/companies/{comp.id}/classify", headers=auth_headers)
+        assert res.status_code == 200
+        data = res.json()
+        assert data["detected_opportunity"] == "MES"
+        assert data["confidence"] > 0.7
+        assert "ai_reasoning_why" in data and len(data["ai_reasoning_why"]) > 10
+        assert "ai_reasoning_source_trail" in data and len(data["ai_reasoning_source_trail"]) > 5
+        assert "extended_fit_tags" in data
+        assert data["generation_method"] in ["llm", "rule_based_fallback"]
+
+
 
 class TestOpportunityEnumValues:
     """Verify the ProductOpportunity enum covers all 5 required values from Module 3."""

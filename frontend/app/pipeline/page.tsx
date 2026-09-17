@@ -5,8 +5,6 @@ import Link from "next/link";
 import { ProtectedRoute } from "@/components/shell/ProtectedRoute";
 import { LeadScoreRing } from "@/components/ui/LeadScoreRing";
 import { OpportunityBadge } from "@/components/ui/OpportunityBadge";
-import { ClayButton } from "@/components/ui/ClayButton";
-import { INITIAL_COMPANIES, CompanyLead, PipelineStage } from "@/lib/mockData";
 import { api } from "@/lib/api";
 import { usePipelineBoard, useUpdateLeadStage } from "@/hooks/useUnifiedLeads";
 import { usePipelineWebSocket } from "@/hooks/usePipelineWebSocket";
@@ -89,24 +87,24 @@ export default function PipelinePage() {
           <div className="flex flex-wrap items-center gap-3 font-sans">
             {/* Team Filter Dropdown (Admin) or Toggle (Sales Owner) */}
             {isAdmin ? (
-              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/10 backdrop-blur-md border border-white/10 text-white text-xs">
+              <div className="flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-[var(--surface-elevated)] backdrop-blur-md border border-[var(--border-subtle)] text-[var(--foreground)] text-xs">
                 <Users className="w-3.5 h-3.5 text-cyan-400" />
                 <select
                   value={teamFilter}
                   onChange={(e) => setTeamFilter(e.target.value)}
-                  className="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer"
+                  className="bg-transparent text-[var(--foreground)] text-xs font-bold focus:outline-none cursor-pointer"
                 >
-                  <option value="all" className="bg-[#12151C] text-white">All Team Leads</option>
-                  <option value="unassigned" className="bg-[#12151C] text-white">Unassigned Leads Pool</option>
-                  <option value="my" className="bg-[#12151C] text-white">My Leads (Admin)</option>
+                  <option value="all" className="bg-[var(--card)] text-[var(--foreground)]">All Team Leads</option>
+                  <option value="unassigned" className="bg-[var(--card)] text-[var(--foreground)]">Unassigned Leads Pool</option>
+                  <option value="my" className="bg-[var(--card)] text-[var(--foreground)]">My Leads (Admin)</option>
                 </select>
               </div>
             ) : (
-              <div className="inline-flex p-0.5 rounded-full bg-white/10 border border-white/10 text-xs">
+              <div className="inline-flex p-0.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-xs">
                 <button
                   onClick={() => setTeamFilter("my")}
                   className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                    teamFilter === "my" ? "bg-cyan-500 text-slate-950" : "text-white/70 hover:text-white"
+                    teamFilter === "my" ? "bg-cyan-500 text-slate-950" : "text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
                   }`}
                 >
                   My Pipeline
@@ -114,7 +112,7 @@ export default function PipelinePage() {
                 <button
                   onClick={() => setTeamFilter("unassigned")}
                   className={`px-3 py-1 rounded-full text-xs font-bold transition-colors cursor-pointer ${
-                    teamFilter === "unassigned" ? "bg-cyan-500 text-slate-950" : "text-white/70 hover:text-white"
+                    teamFilter === "unassigned" ? "bg-cyan-500 text-slate-950" : "text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
                   }`}
                 >
                   Unassigned
@@ -122,11 +120,11 @@ export default function PipelinePage() {
               </div>
             )}
 
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-white/10 backdrop-blur-md border border-white/10 text-white">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-[var(--surface-elevated)] backdrop-blur-md border border-[var(--border-subtle)] text-[var(--foreground)]">
               <span className={`w-2 h-2 rounded-full ${isConnected ? "bg-emerald-400 animate-pulse" : "bg-amber-400"}`} />
               <span className="text-[11px]">{isConnected ? "Real-time Live" : "Connecting..."}</span>
             </div>
-            <div className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-white/10 backdrop-blur-md border-none text-white">
+            <div className="flex items-center gap-2 px-4 py-2 rounded-full text-xs font-semibold bg-[var(--surface-elevated)] backdrop-blur-md border border-[var(--border-subtle)] text-[var(--foreground)]">
               <TrendingUp className="w-3.5 h-3.5 text-[#FF7B72]" />
               <span>Active: {totalLeads}</span>
             </div>

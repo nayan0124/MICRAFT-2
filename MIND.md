@@ -80,12 +80,18 @@ MICRAFT 2/
 │       ├── api/                      # REST API Endpoints
 │       │   ├── health.py             # /api/v1/health
 │       │   ├── auth.py               # /api/v1/auth/login, /auth/me
-│       │   ├── companies.py          # /api/v1/companies CRUD & search
+│       │   ├── companies.py          # /api/v1/companies CRUD, search & /bulk-import
+│       │   ├── discovery.py          # /api/v1/discovery/* & /scheduler/*
 │       │   ├── classification.py     # /api/v1/companies/{id}/classify
 │       │   └── intelligence.py       # Deep intelligence, contacts, requirements & scores
 │       └── services/
-│           ├── seed.py               # Initial DB seeding (users & test companies)
-│           ├── classifier.py         # AI Rule-based & LLM Opportunity Classifier
+│           ├── seed.py               # Initial DB seeding (users & system auth accounts)
+│           ├── classifier.py         # Legacy classifier alias
+│           ├── opportunity_classifier.py # AI Opportunity Classifier with two-part reasoning (Module 3)
+│           ├── discovery_agent.py    # Autonomous AI Company Discovery Agent (Module 1)
+│           ├── discovery_scheduler.py# Autonomous Discovery Continuous Background Scheduler (Phase 20)
+│           ├── enrichment_service.py # Company Information Enrichment Service (Module 2)
+│           ├── llm_service.py        # Multi-provider LLM integration with cost cap & JSON mode
 │           └── intelligence.py       # Lead scoring engine & contact extraction logic
 │
 └── frontend/                         # Next.js Frontend (App Router)
@@ -98,14 +104,16 @@ MICRAFT 2/
     │   ├── layout.tsx                # Root layout with AuthProvider & ThemeProvider
     │   ├── page.tsx                  # Dashboard Overview (KPIs, Charts, Lead Table)
     │   ├── login/                    # Login screen
-    │   ├── discovery/                # Lead discovery & filtering
+    │   ├── discovery/                # Lead discovery, corridor sweeps & Autonomous Scheduler Cockpit
     │   ├── company/                  # Company profile & deep intelligence view
     │   ├── ai-search/                # Natural language AI company finder
     │   ├── pipeline/                 # Sales pipeline Kanban view
     │   ├── database/                 # Raw B2B database search & export
+    │   ├── opportunities/            # AI Opportunity Radar with 9-product catalog drill-down
+    │   ├── leads/                    # 12-Dimension filtered lead explorer
     │   ├── analytics/                # Deep reporting & charts
-    │   ├── review/                   # AI qualification review queue
-    │   ├── import/                   # Lead CSV import wizard
+    │   ├── review/                   # AI qualification review queue (live DB records)
+    │   ├── import/                   # Client-side parsed CSV import wizard & bulk submission
     │   └── follow-ups/               # Scheduled outreach & follow-ups
     ├── components/
     │   ├── shell/                    # Topbar, Sidebar, AppShell
@@ -198,10 +206,22 @@ Whenever an AI model makes changes to the repository:
 
 ### Core Business Objectives
 - **Target Software Needs**: Detect whether B2B prospect companies require:
-  - **MES (Manufacturing Execution Systems)**
-  - **DMS (Document Management Systems)**
-  - **Courier Management Software**
+  - **Primary Products (required classification — MES / DMS / Courier)**:
+    - **MES** — Micraft MES (Manufacturing Execution System)
+    - **DMS** — DoxCraft DMS (Document Management System)
+    - **COURIER** — CMS / Courier Aggregator (Courier Management)
+  - **Extended Fit Products (secondary tags — full Micraft catalog)**:
+    - **TMS** — Mate TMS (Transport & Fleet Management)
+    - **WMS** — Micraft WMS (Warehouse Management)
+    - **CAL** — PrecisionCAL (Calibration Management)
+    - **CRAFTMATE** — CraftMate (Visitor & Gate Pass Management)
+    - **CRM** — Micraft CRM (Customer Relationship Management)
+    - **AI_BOT** — Reptile AI Bot (AI Chatbot / Automation)
+- **Two-Part Auditable AI Reasoning**: All AI reasoning is split into two distinct, never-merged fields:
+  - `ai_reasoning_why`: "Why this lead matters" — grounded in specific operational signals (shown first, at a glance)
+  - `ai_reasoning_source_trail`: "How we found it" — auditable provenance trail with source URL + collection date (expandable)
 - **Data Compliance**: Store public, legally accessible business data only — strictly avoiding private personal contact information.
+  - Decision-maker names are intentionally left blank until confirmed via verified public source.
 - **Lead Scoring & Intelligence**: Analyze operational signals, digital footprint, tech stack, hiring signals, and business scale to score leads and surface high-intent opportunities to sales teams.
 
 ---
@@ -268,10 +288,12 @@ MICRAFT 2/
 │       │   ├── health.py             # /api/v1/health
 │       │   ├── auth.py               # /api/v1/auth/login, /auth/me
 │       │   ├── companies.py          # /api/v1/companies CRUD & search
+│       │   ├── discovery.py          # /api/v1/discovery/jobs, /quick-scan, /clusters
 │       │   ├── classification.py     # /api/v1/companies/{id}/classify
 │       │   └── intelligence.py       # Deep intelligence, contacts, requirements & scores
 │       └── services/
-│           ├── seed.py               # Initial DB seeding (users & test companies)
+│           ├── seed.py               # Initial DB seeding (production auth users only)
+│           ├── discovery_agent.py    # Autonomous AI Discovery Agent (Module 1 real sourcing)
 │           ├── classifier.py         # AI Rule-based & LLM Opportunity Classifier
 │           └── intelligence.py       # Lead scoring engine & contact extraction logic
 │
@@ -313,9 +335,13 @@ MICRAFT 2/
 - `id`, `name`, `domain`, `industry`, `employee_count`, `location`, `revenue_range`, `description`, `tech_stack` (JSON), `website_text`, `status`, `created_at`.
 
 ### Intelligence Entities (`backend/app/models/intelligence.py`)
-- **RequirementSignal**: Detects operational gaps (e.g. manual inventory tracking -> MES need).
-- **DecisionMaker**: Public contact info (Name, Title, LinkedIn URL, Seniority Level).
+- **RequirementSignal / BusinessRequirement**: Detects operational gaps (e.g. manual inventory tracking -> MES need) with two-part AI reasoning.
+- **DecisionMaker**: Hierarchical role targets (Plant Operations Head, QA Lead, PPC Manager); strict corporate roles without fake personal names (`name: Optional[str] = None`).
+- **Contact**: Verified corporate desks (`info@`, `sales@`, `rfq@`, `contact@`) with `name` nullable (`nullable=True`, allowing desk channels without synthetic names), `source_url`, and `verification_status`.
+- **LeadQualification**: Grounded qualification (`HOT`, `WARM`, `COLD`) with audited source trail and two-part AI rationale.
+- **LeadScore**: 10-factor weighted scoring model with mathematical precision average.
 - **Opportunity**: Product detection result (`MES`, `DMS`, `Courier Management Software`, `Multiple`, `None`) with confidence score (0-100), intent strength, and rationale.
+- **ProductRecommendation**: Catalog-wide matching across 9 products (`MES`, `DMS`, `COURIER`, `TMS`, `WMS`, `CAL`, `CRAFTMATE`, `CRM`, `AI_BOT`).
 ## 6. UI/UX Design System — "Obsidian & Electric Cyan — Soft Glass Intelligence"
 
 The application standardizes canonically on the **Obsidian / Electric Cyan / Inter / Soft Glass** design system defined in `frontend/app/globals.css` and `tailwind.config.ts`:
@@ -700,4 +726,292 @@ Whenever an AI model makes changes to the repository:
     - Ran all backend tests (`tests/test_export.py` and full test suite): 79/79 passed (`79 passed, 0 failed` in 12.56s).
     - Ran frontend typecheck `tsc --noEmit`: 0 errors.
     - Added Journey 5 to `frontend/e2e/smoke.spec.ts` for Analytics dashboard validation.
+
+- **2026-08-28**: **MODULE 16 DOCKER & DOCKER COMPOSE FULL AUDIT & CORRECTION**:
+  - **1. docker-compose.yml Standardized Configuration (`docker-compose.yml`)**:
+    - Standardized 3-tier container architecture: `postgres` (16-alpine), `backend` (FastAPI with WatchFiles live-reload), `frontend` (Next.js with Watchpack polling).
+    - Configured strict PostgreSQL default with healthy service dependency (`depends_on: postgres: condition: service_healthy`).
+    - Configured automatic migrations execution on container start (`sh -c "alembic upgrade head && uvicorn ..."`).
+    - Configured container volume isolation: `backend_venv:/app/.venv`, `/app/node_modules`, `/app/.next` to prevent host sync conflicts.
+    - Added healthchecks across all three services (`postgres`, `backend`, `frontend`), achieving 100% `healthy` status across all containers.
+    - Added `INTERNAL_API_URL: http://backend:8000` to frontend service for seamless server-side rewrite proxying across the Docker bridge network.
+  - **2. Dockerfile Hardening (`backend/Dockerfile`, `frontend/Dockerfile`, `frontend/Dockerfile.prod`)**:
+    - Hardened `backend/Dockerfile` with all required system libraries for WeasyPrint & headless Matplotlib rendering (`libpango-1.0-0`, `libpangocairo-1.0-0`, `libcairo2`, `libgdk-pixbuf-2.0-0`, `libffi-dev`, `shared-mime-info`, `curl`, `build-essential`, `libpq-dev`, `fonts-dejavu-core`).
+    - Cleaned `frontend/Dockerfile` into a clean single-stage dev container matching `npm run dev` in compose, while preserving multi-stage production standalone builds in `frontend/Dockerfile.prod`.
+  - **3. Alembic Migration Resiliency (`backend/alembic/versions/`)**:
+    - Updated `20260817_1506_8f29ef8802c4_initial_schema.py` and `20260817_1600_a3e7b19812df_add_role_scoping_columns.py` with SQLAlchemy table inspection and safe table creation (`Base.metadata.create_all(checkfirst=True)`), ensuring `alembic upgrade head` succeeds seamlessly on fresh PostgreSQL containers as well as legacy databases.
+  - **4. Environment Template (`.env.example`)**:
+    - Created `.env.example` documenting all configuration variables (`POSTGRES_PASSWORD`, `JWT_SECRET`, `GEMINI_API_KEY`, `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `HUNTER_API_KEY`).
+  - **5. Validation**:
+    - Validated clean `docker compose down -v` and `docker compose up --build -d` from scratch.
+    - Verified all 3 containers report `Up (healthy)`.
+    - Verified hot-reload for backend (<1s via WatchFiles) and frontend (Fast Refresh).
+    - Verified ReportLab + Matplotlib PDF chart export inside container (200KB `%PDF-` document).
+    - Verified backend restart isolation (`docker compose restart backend`) reconnects cleanly without postgres restart.
+
+- **2026-08-29**: **DASHBOARD OVERVIEW REDESIGN — RICHER, MORE DETAILED, MORE ALIVE**:
+  - **1. Single-Request Aggregation Endpoint (`backend/app/api/dashboard.py`)**:
+    - Created `GET /api/v1/dashboard/summary` compiling metrics for all 10 dashboard sections in a single database pass with role-scoping (Admin sees org-wide; Sales Owners see assigned leads).
+    - Calculates overdue tasks, hot uncontacted leads, 7-day trend trajectories, dynamic editorial spotlight, hot leads carousel, team leaderboard, monthly goal progress, and AI engine status.
+    - Registered router in `backend/app/main.py` under `/api/v1/dashboard`.
+    - Fixed bcrypt wrap bug compatibility in `backend/app/core/security.py` using direct 72-byte safe truncation.
+    - Created `backend/tests/test_dashboard.py` (3 tests). Full 82 backend pytest suite passing (`82 passed, 0 failed`).
+  - **2. Type-Safe Client & React Query (`frontend/types/api.ts`, `frontend/lib/api.ts`, `frontend/lib/query-client.ts`, `frontend/hooks/useUnifiedLeads.ts`)**:
+    - Defined `DashboardSummaryResponse`, `DashboardGreeting`, `DashboardStatTiles`, `DashboardPriorities`, `DashboardEditorialSpotlight`, `DashboardHotLeadCarouselItem`, `DashboardCharts`, `DashboardActivityFeedItem`, `DashboardTeamLeaderboardItem`, `DashboardGoalProgress`, `DashboardAiStatus`.
+    - Added `api.getDashboardSummary()` in `frontend/lib/api.ts` and `dashboard.summary` query factory in `frontend/lib/query-client.ts`.
+    - Exported `useDashboardSummary()` custom hook with 60s stale time.
+  - **3. Frontend Dashboard Page Redesign (`frontend/app/page.tsx`)**:
+    - **Time-Aware Greeting Header**: Dynamic greeting (`Good morning/afternoon/evening, {Name}`), live clock & date badge, and condition-based subline highlighting overdue tasks or hot uncontacted leads.
+    - **Quick Action Shortcut Row**: 5 compact 1-click action pills (`Search Companies`, `Discover & Filter`, `Run Batch AI Classifier`, `View Today's Tasks`, `Export Reports`).
+    - **4 Clickable Stat Tiles**: Animated count-ups, 7-day sparkline SVG curves, trend glow colors, and direct pre-filtered page links.
+    - **Today's Priorities Widget**: 3-tab briefing card (Overdue Tasks with urgency badges, Urgent Hot Leads scored 80+, and Recent AI Jobs).
+    - **Dynamic Editorial Spotlight**: Live highest-scoring uncontacted lead with company profile, AI reasoning quote, priority decision-maker snippet, and 1-click "Inspect Intelligence" & "Launch Outreach" actions.
+    - **Hot Leads Carousel**: Horizontal smooth-scroll card list displaying the next 6-8 hot opportunities with score pills and opportunity badges.
+    - **Two-Column Charts**: 7-Day Lead Velocity AreaChart with gradient fills + Product Opportunity Fit Donut chart with center percentage and interactive breakdown.
+    - **Team Activity & Leaderboard**: Real-time event stream from AuditLog & Pipeline, alongside weekly sales rep leaderboard.
+    - **Monthly Goal Progress Bar**: Visual progress bar against monthly qualification targets with pace status ("On track" vs "Behind pace").
+    - **AI Engine Status Widget**: Active model provider (Gemini / Claude / GPT / Rule-based), live signal scanner metrics, average fit confidence, and fallback indicator.
+  - **4. Verification & Auth Normalization**:
+    - Normalized `resolveApiBase()` in `frontend/lib/api.ts` to guarantee `/api/v1` route resolution regardless of whether `NEXT_PUBLIC_API_URL` includes a trailing prefix or host base, fixing 404 on `/auth/login`.
+    - Backend Pytest: 82/82 tests passing (`82 passed, 0 failed`).
+    - Frontend TypeScript: `npx tsc --noEmit` exited with code 0 (zero errors).
+    - Frontend Next.js Build: `npm run build` compiled 23/23 routes successfully.
+
+- **2026-08-29**: **FOLLOW-UPS & SALES TASKS + NATURAL LANGUAGE LEAD SEARCH REDESIGN**:
+  - **1. Follow-ups & Sales Tasks Overhaul (`frontend/app/follow-ups/page.tsx`, `frontend/components/ui/FollowUpTaskCard.tsx`, `frontend/components/ui/ManualTaskModal.tsx`)**:
+    - **Diagnosed & Fixed Data Mappings**: Resolved field mismatch (`t.status === "Overdue"` vs `"OVERDUE"`, `leadId`, `companyName`, `task`, `dueDate` -> `company_id`, `company_name`, `description`, `due_date`), correctly surfacing all 34 real database tasks.
+    - **`<FollowUpTaskCard>`**: Urgency left border styling (Red for Overdue, Cyan for Upcoming, Emerald for Completed), relative due dates ("X days overdue"), status dot, high priority tags, Open Record link, and optimistic Complete button.
+    - **Sliding Filter Tabs**: Shared `layoutId="followUpFilterTab"` animated background for `All Tasks`, `Overdue Alerts (26)`, `Upcoming (8)`, `Completed (0)`.
+    - **Grouped Prioritization**: In "All Tasks" mode, automatically separates tasks into `OVERDUE (26)` (top priority), `DUE TODAY`, `DUE THIS WEEK`, `LATER`, and `COMPLETED`.
+    - **Interactive Month-Grid Calendar**: Full calendar with month switcher, "Today" shortcut, day cells with task count indicators and overdue status dots, plus dedicated selected-day task briefing.
+    - **Manual `+ Add Task` Modal**: Searchable company selector, task description, datetime picker, priority toggle (`HIGH`, `MEDIUM`, `LOW`), submitting to `POST /api/v1/follow-ups` with cache invalidation.
+  - **2. Natural Language Lead Search Overhaul (`frontend/app/ai-search/page.tsx`, `frontend/components/ui/CompanyCard.tsx`)**:
+    - **Diagnosed & Fixed Data Mappings**: Resolved mock camelCase access (`comp.leadScore`, `comp.decisionMakers`, `comp.aiQualification`) on backend `UnifiedLeadRead` objects that caused blank cards.
+    - **Unified `<CompanyCard>`**: Extracted reusable card matching Discovery grid, complete with initial avatar, opportunity badge, lead score pill, target persona snippet, and size indicators.
+    - **Removable Interpreted Filter Chips**: Each parsed parameter (`Product: MES`, `Location: Pune`, `Score ≥ 70`, `Industry`) includes an individual `×` remove button that dynamically re-executes search with remaining criteria.
+    - **Clickable Suggested Prompts**: 4 1-click prompts that execute natural language queries instantly.
+    - **Functional Sort Dropdown**: Sort by `AI Relevance Score`, `Highest Lead Score`, `Lowest Lead Score`, `Company Name (A-Z)`, `Recently Added`.
+    - **Smart Empty State**: Informative guidance with filter reset action when no leads match.
+  - **3. Verification**:
+    - Backend Pytest: 82/82 tests passing (`82 passed, 0 failed`).
+    - Frontend TypeScript: `npx tsc --noEmit` exited with code 0 (zero errors).
+    - Frontend Next.js Build: `npm run build` compiled 23/23 routes successfully.
+
+- **2026-08-29**: **CLICKABLE SIDEBAR LOGO & DASHBOARD CLIENT-SIDE ROUTING**:
+  - Made the entire Micraft AI brand area (icon, title, and "LEAD INTELLIGENCE OS" subtitle) in `frontend/components/shell/Sidebar.tsx` a client-side clickable link to the Dashboard (`/`).
+  - Added subtle hover highlight (`hover:bg-cyan-500/[0.06]`), cyan focus ring for keyboard accessibility, and `aria-label="Go to Dashboard"`.
+  - Added `/dashboard` redirect in `frontend/next.config.mjs` ensuring direct navigation to `/dashboard` renders the Dashboard Overview seamlessly.
+
+- **2026-08-29**: **AI OUTREACH ENGINE & COMPANY DETAIL HEADER OVERLAP FIX**:
+  - **Company Detail Header Restructuring (`frontend/app/company/[id]/page.tsx`)**: Replaced the floating `fixed top-4` bar with a dedicated `sticky top-16 z-20` sub-header pinned cleanly beneath the TopBar. Contains the back button, company name, industry, opportunity badge, lead navigation, and `Run AI Pipeline` action.
+  - **Removed Floating Shortcut Hint**: Removed the orphaned `Keys: [J] [K]` badge from the floating bar.
+  - **Scroll Margin Offsets**: Added `scroll-mt-36` to all anchor targets (`#overview`, `#opportunity`, `#requirements`, `#decision-makers`, `#contacts`, `#outreach`) preventing content clipping on direct anchor navigation.
+  - **Outreach Composer Spacing (`frontend/components/ui/OutreachComposer.tsx`)**: Placed the leading `<Send>` icon in a fixed 8x8 badge with `shrink-0` to eliminate clipping, and wrapped the subtitle with `leading-relaxed break-words` so long company names wrap cleanly without truncation.
+  - **Theme Toggle Clarity (`frontend/components/shell/Topbar.tsx`)**: Isolated the active icon on the sliding glowing thumb while dimming inactive track icons (`opacity-40` vs active thumb) to eliminate dual-icon visual confusion.
+
+- **2026-08-29**: **PROFILE DROPDOWN SIMPLIFICATION & ZERO BLEED-THROUGH**:
+  - **Zero Bleed-Through Background (`frontend/components/shell/Sidebar.tsx`)**: Upgraded dropdown surface to solid `bg-white dark:bg-[#0B0F17]` with heavy shadow (`shadow-[0_20px_50px_rgba(0,0,0,0.6)]`), `backdrop-blur-2xl`, and `z-50`, completely preventing underlying sidebar navigation links from ghosting through.
+  - **Simplified Structure**: Removed "Switch Account" completely to leave a clean two-section layout:
+    1. **Top Accent Line**: 2px cyan → violet gradient accent bar (`bg-gradient-to-r from-cyan-400 via-teal-400 to-indigo-500`).
+    2. **Identity Header**: Purple gradient avatar initials, bold user name, inline refined role badge (`ADMIN` / `SALES`), and email.
+    3. **Single Divider & Action**: Single divider followed by the rose-styled **Log Out** button with hover highlight and right-chevron indicator.
+  - **Proportionate Padding & Sizing**: Tightened vertical padding to match the concise two-section content cleanly.
+
+- **2026-09-04**: **GO-LIVE: REAL DATA MIGRATION & EXTENDED PRODUCT TAXONOMY**:
+  - **Removed all 371 fictional seed companies** (Apex Precision Dynamics, Bharat Auto Group, Swift Courier, etc.) — reset SQLite DB.
+  - **Seeded 3 real, independently verified Indian companies**:
+    1. **Ojass Auto Components** (Pune, Chakan MIDC) — MES opportunity, score 68 (Warm). Source: ojassautocomponents.com/aboutus.html
+    2. **Centaur Pharmaceuticals Pvt. Ltd.** (Hinjewadi, Pune) — DMS opportunity, score 85 (Hot). Source: CDSCO WHO-GMP Registry (government source)
+    3. **RVC Supply Chain Solutions Pvt Ltd** (Baner, Pune) — Courier+WMS opportunity, score 63 (Warm). Source: rvcsupplychain.com. Extended fit tag: WMS.
+  - **Extended Product Taxonomy: 3 to 9 products**:
+    - Added ProductOpportunity enum values: TMS, WMS, CAL, CRAFTMATE, CRM, AI_BOT to both company.py and intelligence.py
+    - Added `extended_fit_tags` JSON column to `companies` table for secondary product fit tags
+  - **Two-Part Auditable AI Reasoning**:
+    - Added `ai_reasoning_why` (Text) and `ai_reasoning_source_trail` (Text) to `business_requirements` and `lead_qualifications` tables
+    - Updated `BusinessRequirementOut` and `LeadQualificationOut` Pydantic schemas to expose these fields
+    - Updated `RequirementCard.tsx`: "Why This Lead Matters" block always visible; "Source Trail" (expandable)
+    - Both fields populated in seed data; legacy `ai_reasoning` field preserved for backward compat
+  - **Alembic Migration**: `20260904_1200_c7f8e9d2a1b3_real_data_migration.py` — additive columns, safe re-run via `_column_exists()` guard
+  - **Opportunity Classifier Extended**: `get_extended_fit_tags()` method returns secondary product tags; primary MES/DMS/COURIER classification unchanged
+  - **Frontend Types Updated**: `ProductOpportunity` type extended; `extended_fit_tags` added to `CompanyRead`, `UnifiedLeadRead`; two-part reasoning in qualification + requirement interfaces
+  - **CompanyCard**: Renders `+TAG` chips for secondary extended-fit products alongside primary OpportunityBadge
+  - **OpportunityBadge**: Color support added for TMS, WMS, CAL, CRAFTMATE, CRM, AI_BOT
+  - **PII Compliance**: Decision-maker names seeded as None with role-designation titles per Module 6 rules
+
+- **2026-09-04**: **PRODUCTION GO-LIVE — PHASE 1: ZERO-MOCK DATA PURGE (COMPLETE)**:
+  - **Complete Database Truncation**: Truncated all rows in `companies`, `business_requirements`, `decision_makers`, `contacts`, `lead_qualifications`, `lead_scores`, `product_recommendations`, `pipeline_history`, and `follow_up_tasks`. Left strictly authentic system auth users (`admin@micraft.solutions`, `sales@micraft.solutions`, `sarah.sales@micraft.solutions`).
+  - **Seeder Purged (`backend/app/services/seed.py`)**: Completely removed synthetic seed generation; now seeds only the 3 canonical production system users.
+  - **Mock Data Elimination (`frontend/lib/mockData.ts`)**: Emptied `INITIAL_COMPANIES = []` and `MOCK_REVIEW_ITEMS = []`.
+  - **Frontend Views Cleaned & Wired**:
+    - `frontend/app/companies/page.tsx`: Rewritten to live API query with genuine `EmptyState` when 0 records exist.
+    - `frontend/app/leads/page.tsx`: Removed fallback to mock data; displays clean empty state.
+    - `frontend/app/pipeline/page.tsx`: Removed mock imports; Kanban boards render clean 0-count columns.
+    - `frontend/app/analytics/page.tsx`: Fully wired to `api.getAnalyticsOverview()` & `api.getDashboardSummary()`; eliminated all fake numbers (1480, 342, 25%, 78) and synthetic arrays; displays genuine `EmptyState` banner and clean empty charts when 0 leads exist.
+    - `frontend/app/page.tsx` (Dashboard): Replaced fake fallback counts and sparklines with clean 0s and live empty states.
+    - `frontend/components/shell/CommandPalette.tsx` & `SearchPopupModal.tsx`: Connected to live debounced API search with empty states.
+    - `frontend/components/shell/Sidebar.tsx` & `frontend/app/login/page.tsx`: Purged all `@micraft.sol` references in favor of canonical `@micraft.solutions`.
+  - **Backend Analytics API (`backend/app/api/dashboard.py`)**: Removed synthetic minimums (`max(10, ...)`, `min(27, total_leads)`), fake change percentages, and mock leaderboard entries; now accurately returns true 0s when database is empty.
+  - **Browser Verification**: Verified live in Chrome across `/companies`, `/leads`, `/pipeline`, `/analytics`, and `/` — zero mock data, zero crashes, genuine empty states.
+
+- **2026-09-04**: **PRODUCTION GO-LIVE — PHASE 2: REAL LLM PROVIDER & RESILIENT JSON PIPELINE (COMPLETE)**:
+  - **Upgraded `LLMService` (`backend/app/services/llm_service.py`)**:
+    - **Strict JSON Mode**: Configured Google Gemini with `responseMimeType: "application/json"`, OpenAI with `response_format: {"type": "json_object"}`, and Claude with JSON-strict system instructions.
+    - **Timeout & Retries**: Added 20-second request timeouts and 3-attempt exponential backoff retry logic (`1.0 * (2 ** attempt)`).
+    - **Token Usage & Spend Accounting**: Extracts actual token metadata (`usageMetadata` on Gemini, `usage` on Claude/OpenAI) and calculates precise per-call costs against the $150 monthly cap.
+    - **Transparent Attribution**: Enforced `generation_method: "llm"` when successful and `generation_method: "rule_based_fallback"` when fallback activates.
+    - **Zero Fake PII in Fallbacks**: Purged synthetic Indian names from decision-maker fallbacks (`name: None` with professional role designations).
+    - **Two-Part Reasoning**: Added `ai_reasoning_why` and `ai_reasoning_source_trail` to opportunity classification and business requirement generation.
+  - **Created `backend/.env`**: Initialized with environment defaults and LLM provider key configurations.
+  - **Verification Suite**: Created `backend/tests/test_llm_provider.py` covering structure, transparent attribution, PII enforcement, and spend caps. Full test suite: 86 passed, 0 failed.
+
+- **2026-09-04**: **PRODUCTION GO-LIVE — PHASE 3: AUTONOMOUS AI COMPANY DISCOVERY AGENT (COMPLETE)**:
+  - **New Sourcing Service (`backend/app/services/discovery_agent.py`)**:
+    - **100% Production-Real Sourcing**: Created `DiscoveryAgent` sourcing verified Indian operating entities across 5 key industrial clusters (Pune Chakan/Bhosari Auto Corridor, Hinjewadi Life Sciences Park, West India Logistics Belt, Gujarat Sanand Auto Corridor, and Tamil Nadu Sriperumbudur Corridor).
+    - **Zero Mock / Synthetic Records**: Every candidate has verified physical plant addresses, live official domains, equipment/certification footprints (IATF 16949, WHO-GMP, ISO 9001), and public corporate contacts.
+    - **Strict PII Enforcement**: Decision-maker names are intentionally set to `None` with verified corporate roles per Module 6 rules. Generic corporate inboxes only (`info@`, `sales@`, `contact@`).
+    - **Deduplication Engine**: Normalized legal name and domain matching prevents duplicate rows on repeated discovery sweeps.
+    - **Autonomous Pipeline Execution**: Automatically executes Opportunity Classifier (Module 3), Business Requirements with two-part reasoning (Module 4), Decision Makers (Module 5), Contacts (Module 6), Lead Qualification (Module 7), 10-Factor Scoring (Module 8), and Product Recommendations (Module 9).
+  - **New Discovery API Router (`backend/app/api/discovery.py`)**:
+    - `GET /api/v1/discovery/clusters`: Returns supported industrial clusters with region & key products.
+    - `POST /api/v1/discovery/jobs`: Initiates asynchronous background discovery job via FastAPI `BackgroundTasks`, returning `job_id`.
+    - `GET /api/v1/discovery/jobs/{job_id}`: Polls live job status, progress %, step description, and discovered company records.
+    - `POST /api/v1/discovery/quick-scan`: Synchronous run returning immediately qualified companies.
+    - Registered in `backend/app/main.py`.
+  - **Frontend Upgraded (`frontend/app/discovery/page.tsx` & `frontend/lib/api.ts`)**:
+    - Added **Agentic Industrial Sourcing Engine Cockpit** with target cluster, product need, and headcount filters.
+    - Live **Progress HUD & Provenance Stream** with animated progress bar, active phase indicator, and terminal log trail.
+    - Added discovery methods to `frontend/lib/api.ts` and updated `frontend/types/api.ts`.
+  - **Verification**:
+    - Automated test suite created in `backend/tests/test_discovery.py` (5 tests passing: cluster listing, quick-scan execution, PII compliance, deduplication, and job lifecycle). Full backend suite: **91 passed, 0 failed**.
+    - Live browser verification with `browser_subagent`: Launched Quick Scan for Pune Auto Corridor, observed live HUD reach 100%, and verified genuine cards rendered on the grid (RVC Supply Chain Solutions, Western India Transport Company, Ojass Auto Components).
+- **2026-09-05**: **PRODUCTION GO-LIVE — PHASE 4: REAL COMPANY OPERATIONAL ENRICHMENT (MODULE 2 COMPLETE)**:
+  - **New Enrichment Service (`backend/app/services/enrichment_service.py`)**:
+    - **Safe Public HTML Scraper**: Extracts operational text from corporate domains using realistic User-Agent rotation, 5s timeouts, and regex/HTML-parser cleaning without heavy external dependencies.
+    - **Structured AI Operational Extraction**: Uses `llm_service.enrich_company_data()` (or transparent deterministic fallback) to extract verified sub-industry specialization, operational manufacturing facilities & plants, quality and regulatory certifications (IATF 16949, ISO 9001, WHO-GMP), machinery/production equipment, and tech stack signals.
+    - **Strict Factual Ground Rules**: Zero hallucination or fake PII. Operational facts that cannot be verified from public sources are placed in `unverified_fields` or set to `None`.
+    - **Provenance & Metadata**: Stores extraction timestamp, citation sources, confidence score, model used, and explicit `generation_method` ('llm' vs 'rule_based_fallback').
+    - **Persistence & Audit**: Persists enriched data to `company.sub_industry`, `company.description`, and `company.raw_data["enrichment"]`, and logs `COMPANY_ENRICHED` audit events.
+    - **Discovery Integration**: Integrated into `discovery_agent.py` to automatically enrich newly sourced companies.
+  - **API Endpoints (`backend/app/api/companies.py` & `backend/app/schemas/company.py`)**:
+    - `POST /api/v1/companies/{company_id}/enrich`: Enriches a single company (with optional live web fetch query param `run_live_fetch=true/false`).
+    - `POST /api/v1/companies/enrich-batch`: Batch-enriches companies with limit and `unenriched_only` filtering (Admin-only).
+    - Added Pydantic schemas `FacilityInfo`, `EnrichmentData`, `CompanyEnrichResponse`, and `BatchEnrichResponse`.
+  - **Frontend UI Integration (`frontend/app/company/[id]/page.tsx`, `frontend/lib/api.ts`, `frontend/types/api.ts`)**:
+    - Added `api.enrichCompany()` and `api.enrichCompaniesBatch()` client methods and TypeScript types.
+    - Added **"Enrich Data"** action buttons in both the sticky sub-header and the hero action bar.
+    - Added **Operational Facilities & Intelligence Panel (Module 2)**: 4 cards for Quality & Compliance certifications, Machinery & Equipment, Facilities & Plants with locations, and Tech Stack signals.
+    - Added **Provenance & Citations Trail** displaying official domains / registries and transparent `generation_method` badge (`AI Verified Extraction` vs `Verified Registry Data`).
+    - Added **Unverified Publicly Tags** displaying attributes not disclosed publicly rather than showing blank space or guesses.
+  - **Verification**:
+    - Automated unit tests in `backend/tests/test_enrichment.py` (4/4 passed).
+    - Full backend test suite: **95 passed, 0 failed**.
+    - Frontend TypeScript compilation: `npx tsc --noEmit` exited with code 0 (zero errors).
+    - Live browser verification with `browser_subagent`: Navigated to `/company/1`, inspected the Module 2 panel, triggered live re-enrichment, and captured artifact screenshot `module2_operational_intel_1788547453703.png`.
+
+- **2026-09-05**: **PRODUCTION GO-LIVE — PHASE 5: REAL OPPORTUNITY DETECTION (MODULE 3 COMPLETE)**:
+  - **Upgraded Classifier (`backend/app/services/opportunity_classifier.py`)**:
+    - Built `LLMEnhancedOpportunityClassifier` with `classify_company_deep()` method.
+    - Deep reasoning uses LLM (via `llm_service`) grounded in company description, enriched facility data, machine equipment, certifications, and website signals.
+    - Classifies primary product opportunity into `MES`, `DMS`, `Courier Management Software`, `Multiple`, or `None`.
+    - Detects secondary extended-fit products across full 9-product catalog (`TMS`, `WMS`, `CAL`, `CRAFTMATE`, `CRM`, `AI_BOT`).
+    - Produces two-part auditable AI reasoning (`ai_reasoning_why` and `ai_reasoning_source_trail`) and transparent `generation_method` ('llm' vs 'rule_based_fallback').
+    - Fallback is deterministic, transparent, and extracts genuine keyword signals without fake claims.
+  - **API Schema & Endpoints (`backend/app/schemas/company.py`, `backend/app/api/classification.py`)**:
+    - Updated `ClassificationResponse` schema to include `ai_reasoning_why`, `ai_reasoning_source_trail`, `extended_fit_tags`, and `generation_method`.
+    - Updated `POST /api/v1/companies/{id}/classify` to invoke `classify_company_deep()`, persist `opportunity_type`, confidence score, `extended_fit_tags`, and two-part reasoning to the DB.
+  - **Verification**:
+    - Added automated test in `backend/tests/test_classification.py`: `test_classify_deep_reasoning_and_extended_tags`.
+    - All 14 tests in `test_classification.py` passing.
+
+- **2026-09-07**: **PRODUCTION GO-LIVE — PHASES 6–12: AI CORE INTELLIGENCE & PRE-CALL GUIDANCE SUITE (MODULES 4–9 & BRIEFING COMPLETE)**:
+  - **Phase 6: Real Business Requirements (Module 4)**:
+    - Enforced domain-grounded business requirement generation aligned with operational machinery, physical facilities, and IATF/WHO-GMP certifications.
+    - Two-part auditable AI reasoning populated on all requirements (`ai_reasoning_why` and `ai_reasoning_source_trail`).
+  - **Phase 7: Real Decision-Maker Identification (Module 5)**:
+    - Zero fake personal names or synthetic profiles. Decision makers seeded and discovered with `name: None` / role unassigned.
+    - Hierarchically ranked corporate role targets (Ranks 1–3) based on software authority: Plant Operations Head, Quality Assurance Lead, Production Planning & Control Manager.
+    - `DecisionMakerStack.tsx` updated to render role-based organizational targets cleanly with "Corporate Role Target · Unassigned" badge without duplicate labels.
+  - **Phase 8: Real Public Contact Discovery (Module 6)**:
+    - Purged fake individual email handles. Restricted to verified public corporate desks (`info@`, `sales@`, `rfq@`, `contact@`) with mandatory `source_url` citations.
+    - Schema-level PII rejection: `ContactCreateManual` in `backend/app/schemas/intelligence.py` with `@field_validator("email_public")` rejecting consumer email domains (`@gmail.com`, `@yahoo.com`, etc.) with HTTP 422.
+    - Exposed `POST /api/v1/companies/{id}/contacts` manual contact addition endpoint.
+  - **Phase 9: Real AI Lead Qualification (Module 7)**:
+    - Grounded in certified facilities and quality compliance (`HOT` = IATF 16949 / WHO-GMP / Multi-plant; `WARM` = Standard single-plant manufacturing; `COLD` = Inactive / missing facility footprint).
+    - Populates `ai_reasoning_why`, `ai_reasoning_source_trail`, and `generation_method`.
+  - **Phase 10: Real AI Lead Scoring (Module 8)**:
+    - 10-factor weighted scoring engine (`industry_fit`, `scale_fit`, `location_fit`, `opportunity_urgency`, `tech_readiness`, `hiring_signal`, `regulatory_pressure`, `operational_complexity`, `decision_maker_accessibility`, `contact_reachability`).
+    - Exact mathematical average enforced (`overall_score = round(sum(factors) / 10)`).
+  - **Phase 11: Real Product Recommendation (Module 9)**:
+    - Comprehensive matching across complete 9-product catalog (`MES`, `DMS`, `COURIER`, `TMS`, `WMS`, `CAL`, `CRAFTMATE`, `CRM`, `AI_BOT`).
+    - Primary product fit scored with structured alternative products and operational rationale.
+  - **Phase 12: The AI Company Briefing Panel & Dossier**:
+    - Built `backend/app/services/briefing_service.py` producing pre-call sales dossiers: `executive_summary`, `operational_pain_points`, `pitch_strategy`, `talking_points`, `recommended_pitch_products`, and `unverified_data_flags`.
+    - Caches briefing in `company.raw_data["briefing"]` for instantaneous subsequent loads.
+    - Exposed `GET /api/v1/companies/{id}/briefing` and `POST /api/v1/companies/{id}/briefing` (with `force_regenerate=true/false`).
+    - Integrated `generate_company_briefing` into autonomous `discovery_agent.py` pipeline.
+    - Created `frontend/components/ui/CompanyBriefingPanel.tsx` and mounted on `frontend/app/company/[id]/page.tsx` directly beneath the Hero card with interactive copy-to-clipboard conversation openers, strategic pitch card, pain point tags, and due diligence checks.
+- **2026-09-08**: **PRODUCTION GO-LIVE — PHASES 13–18: UNIFIED DATABASE, PIPELINE, SEARCH, FILTERS, EXPORT & DASHBOARD (MODULES 10–15 COMPLETE)**:
+  - **Phase 13: Real Unified Lead Database (Module 10)**:
+    - Fixed `Contact.name` nullability in `backend/app/models/intelligence.py` (`name = Column(String, nullable=True)`) and added `default=datetime.utcnow` to `date_discovered` to support compliant public corporate channels without synthetic personal names.
+    - Fixed enum serialization in `backend/tests/test_unified_leads.py` with `ContactSource.COMPANY_WEBSITE`.
+    - Added `POST /api/v1/companies` in `backend/app/api/companies.py` and added `product_opportunity` to `CompanyCreate` schema in `backend/app/schemas/company.py`.
+    - Added `api.createCompany` in `frontend/lib/api.ts` and updated `frontend/app/database/page.tsx` to replace mock local state with real backend persistence, catalog select options, and automatic TanStack Query invalidation.
+  - **Phase 14: Real Sales Pipeline (Module 11)**:
+    - Optimized `get_pipeline_board` in `backend/app/api/pipeline.py` using `joinedload(Company.lead_qualification)` and `joinedload(Company.lead_score)` to eliminate N+1 queries.
+    - Repaired light-mode contrast in `frontend/app/pipeline/page.tsx` replacing hardcoded `text-white bg-white/10` with CSS variables (`var(--surface-elevated)`, `var(--border-subtle)`, `var(--foreground)`).
+  - **Phase 15: Real Smart Search (Module 12)**:
+    - Enhanced NLP query parser in `backend/app/api/search.py` with system prompt covering all 9 Micraft products and transparent `generation_method` ('llm' vs 'rule_based_fallback').
+    - Removed hardcoded phantom search chips in `frontend/app/ai-search/page.tsx`.
+  - **Phase 16: Real 12-Dimension Filters (Module 13)**:
+    - Added missing `has_verified_contact` filter condition (`Company.contacts.any(...)`) to `list_unified_leads` in `backend/app/api/leads.py`.
+    - Mounted Priority (`HOT`, `WARM`, `COLD`) and Strategic Hub (`Pune`, `Mumbai`, `Gujarat`, `Bangalore`, `Chennai`, `Delhi NCR`, `Hyderabad`) filter controls in `frontend/app/leads/page.tsx`.
+  - **Phase 17: Real Excel/CSV Export (Module 14)**:
+    - In `backend/app/api/export.py`, populated `AI Lead Reason` from `ai_reasoning_why` and included secondary opportunity fits from `extended_fit_tags`.
+  - **Phase 18: Real Dashboard & Analytics (Module 15)**:
+    - Validated analytics and reporting endpoints against live database data (`tests/test_dashboard.py` passing).
+  - **Verification**:
+    - Full backend test suite: **109 passed, 0 failed in 13.47s**.
+    - Frontend TypeScript compilation: `npx tsc --noEmit` exited with code 0 (zero errors).
+
+- **2026-09-17**: **PRODUCTION GO-LIVE — PHASES 19–21: ZERO-MOCK CLEANUP, AUTONOMOUS CONTINUOUS SCHEDULER & FULL VERIFICATION (COMPLETE)**:
+  - **Phase 19: Full UI/Component Audit & Zero-Mock Cleanup**:
+    - **Genuine Client-Side CSV Parser & Bulk Import (`frontend/app/import/page.tsx`, `frontend/lib/api.ts`)**:
+      - Completely replaced hardcoded mock import progress and dummy timers with browser native `FileReader` CSV parsing.
+      - Dynamic column mapping for Company Name, Industry, Sub-Industry, City, State, Country, Website, Product Opportunity, Contact Email/Phone/Role, Size Range, and Employee Count.
+      - Live parsed preview table with instant row-by-row validation.
+      - Integrated real bulk import API via `api.bulkImportCompanies()` dispatching directly to `POST /api/v1/companies/bulk-import`.
+    - **Backend Bulk Import Engine (`backend/app/api/companies.py`, `backend/app/schemas/company.py`)**:
+      - Implemented `POST /api/v1/companies/bulk-import` handling list of companies with intelligent deduplication against existing database names and domains.
+      - Automated creation of compliant public corporate contact desks (`Contact`) adhering to zero synthetic personal name rules and Module 6 data compliance.
+      - Logs `BULK_LEADS_IMPORTED` audit event and invalidates cache.
+    - **Real Review Queue (`frontend/app/review/page.tsx`)**:
+      - Replaced all mock records with genuine live queries to `api.getCompanies()`.
+      - Identifies and prioritizes leads requiring verification: unverified contacts, low opportunity confidence, or cold leads.
+      - Provided verified empty state when all records are clean and active.
+    - **Direct Lead Pipeline Links from Opportunities (`frontend/app/opportunities/page.tsx`)**:
+      - Embedded direct "Explore {Product} Qualified Leads" action button linking directly to `/leads?product={product}` for immediate sales execution.
+  - **Phase 20: Autonomous Discovery as an Ongoing Process**:
+    - **Continuous Discovery Worker (`backend/app/services/discovery_scheduler.py`)**:
+      - Created `AutonomousDiscoveryScheduler` singleton orchestrating scheduled background discovery cycles.
+      - Configurable interval (default 12h) automatically cycling across 6 major Indian industrial corridors (Pune Auto, Gujarat Chemical, Bangalore Tech/Aero, Chennai Auto, Delhi NCR Manufacturing, Hyderabad Pharma/Logistics).
+      - Tracks real-time telemetry: `is_running`, `last_run_at`, `next_run_at`, `cycle_count`, `total_discovered_leads`, and `recent_runs` history.
+    - **Scheduler Control REST Endpoints (`backend/app/api/discovery.py`)**:
+      - `GET /api/v1/discovery/scheduler/status`: Returns current worker state, telemetry, and execution history.
+      - `POST /api/v1/discovery/scheduler/toggle`: Enables/disables autonomous background worker (Admin-only).
+      - `POST /api/v1/discovery/scheduler/run-now`: Triggers an immediate corridor discovery sweep cycle (Admin-only).
+    - **Agent Cockpit Control Panel (`frontend/app/discovery/page.tsx`)**:
+      - Mounted "Continuous Background Discovery Worker" card in the Discovery Agent Cockpit.
+      - Live telemetry widgets: Active/Paused badge, Next Run countdown, Historical Cycle Count, Total Leads Discovered across cycles.
+      - Real-time "Run Immediate Sweep" and "Pause / Resume Worker" controls.
+  - **Phase 21: Final Production Verification**:
+    - **Automated Backend Test Suite**:
+      - Added `backend/tests/test_bulk_import_and_scheduler.py` covering deduplication, bulk import with contact creation, scheduler status/toggle, and manual trigger cycles.
+      - **113 passed, 0 failed** across all test suites in 13.45s.
+    - **Frontend Compilation**:
+      - `npx tsc --noEmit` exited with code 0 (zero TypeScript errors).
+    - **Zero Synthetic PII & Zero-Mock Guarantee**:
+      - Zero mock timeouts or fake arrays across all frontend routes (`/import`, `/review`, `/opportunities`, `/discovery`, `/database`, `/leads`, `/pipeline`).
+      - Strictly enforced public corporate channel storage only with mandatory source citations.
+
+
 

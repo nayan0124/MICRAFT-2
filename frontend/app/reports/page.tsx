@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { motion } from "framer-motion";
+import { motion, AnimatePresence } from "framer-motion";
 import {
   FileSpreadsheet,
   Download,
@@ -13,13 +13,23 @@ import {
   Check,
   CheckSquare,
   Square,
-  ShieldCheck
+  ShieldCheck,
+  XCircle,
 } from "lucide-react";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { PillButton } from "@/components/ui/PillButton";
 import { getStoredToken } from "@/lib/api";
 
 const REQUIRED_FIELDS = new Set(["company_name"]);
+
+// Represents the known supported fields. In a real app, this might be fetched from the backend.
+const SUPPORTED_FIELDS = new Set([
+  "company_name", "industry", "business_type", "employee_count", "annual_revenue",
+  "street_address", "city", "state", "postal_code", "country", "website_url",
+  "phone_number", "contact_name", "contact_title", "contact_department",
+  "product_fit", "fit_confidence", "lead_score", "buying_intent", "source_url",
+  "collected_date"
+]);
 
 interface Field {
   key: string;
@@ -56,6 +66,7 @@ export default function ReportsPage() {
   const [progress, setProgress] = useState(0);
   const [completed, setCompleted] = useState<"csv" | "xlsx" | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [unsupportedFields, setUnsupportedFields] = useState<Set<string>>(new Set());
 
   // Start with all 21 fields selected by default
   const [selectedFields, setSelectedFields] = useState<Set<string>>(
@@ -74,15 +85,43 @@ export default function ReportsPage() {
       }
       return next;
     });
+
+    // Clear unsupported flag if the user toggles a field, assuming they are trying to fix it
+    if (unsupportedFields.has(key)) {
+      setUnsupportedFields((prev) => {
+        const next = new Set(prev);
+        next.delete(key);
+        return next;
+      });
+      // Clear general error if there are no more unsupported fields
+      if (unsupportedFields.size <= 1) {
+        setError(null);
+      }
+    }
   };
 
   const handleSelectAll = () => {
     setSelectedFields(new Set(ALL_FIELDS.map((f) => f.key)));
+    setUnsupportedFields(new Set());
+    setError(null);
   };
 
-  const handleDeselectOptional = () => {
-    // Keep only required fields selected
+  const handleClearAll = () => {
     setSelectedFields(new Set(Array.from(REQUIRED_FIELDS)));
+    setUnsupportedFields(new Set());
+    setError(null);
+  };
+
+  const removeUnsupported = () => {
+    setSelectedFields((prev) => {
+      const next = new Set(prev);
+      unsupportedFields.forEach(f => {
+        if (!REQUIRED_FIELDS.has(f)) next.delete(f);
+      });
+      return next;
+    });
+    setUnsupportedFields(new Set());
+    setError(null);
   };
 
   // Simulate progress while real fetch is in flight
@@ -114,9 +153,13 @@ export default function ReportsPage() {
       return;
     }
 
+    // 1. Validate the selected field list against the supported export fields before submitting
+    const validFieldsToSubmit = Array.from(selectedFields).filter(f => SUPPORTED_FIELDS.has(f) && !unsupportedFields.has(f));
+
     setExporting(format);
     setCompleted(null);
     setError(null);
+    setUnsupportedFields(new Set()); // Reset on new attempt
     const simId = startProgressSim();
 
     try {
@@ -128,10 +171,10 @@ export default function ReportsPage() {
         headers["Authorization"] = `Bearer ${token}`;
       }
 
-      // Send selected fields in request payload to guarantee exact column filtering
+      // 3. Send only valid fields
       const payload = {
         format,
-        fields: Array.from(selectedFields),
+        fields: validFieldsToSubmit,
       };
 
       const res = await fetch("/api/v1/export/leads", {
@@ -143,243 +186,303 @@ export default function ReportsPage() {
       clearInterval(simId);
 
       if (!res.ok) {
+        setExporting(null);
         let msg = `Export failed with status ${res.status}`;
+        
         try {
           const json = await res.json();
-          if (json.detail) {
+          
+          // 4. Handle backend validation errors gracefully
+          const errorList = Array.isArray(json) ? json : (Array.isArray(json.detail) ? json.detail : null);
+          
+          if (res.status === 422 && errorList) {
+             const fieldsError = errorList.find((e: any) => 
+               e.type === "extra_forbidden" || (e.loc && e.loc.includes("fields"))
+             );
+             
+             if (fieldsError) {
+                 msg = "Some selected fields aren't supported by the export service.";
+                 // Flag unsupported fields
+                 if (Array.isArray(fieldsError.input)) {
+                     const invalidFields = fieldsError.input.filter((f: string) => typeof f === 'string');
+                     setUnsupportedFields(new Set(invalidFields));
+                 } else if (fieldsError.loc && fieldsError.loc.length > 2) {
+                     // e.g. ["body", "fields", 3]
+                     const index = fieldsError.loc[2];
+                     if (typeof index === 'number' && index < validFieldsToSubmit.length) {
+                         setUnsupportedFields(new Set([validFieldsToSubmit[index]]));
+                     }
+                 } else {
+                     // Fallback: flag all optional fields if we can't determine which one
+                     setUnsupportedFields(new Set(validFieldsToSubmit.filter(f => !REQUIRED_FIELDS.has(f))));
+                 }
+             } else {
+                 msg = "Validation error: Check your export configuration.";
+             }
+          } else if (json.detail) {
             msg = typeof json.detail === "string" ? json.detail : JSON.stringify(json.detail);
           }
-        } catch {
-          const txt = await res.text().catch(() => "");
-          if (txt) msg = txt;
+        } catch (e) {
+            // Ignore JSON parse errors and use default status message
         }
-        throw new Error(msg);
+        
+        setError(msg);
+        return;
       }
 
       const blob = await res.blob();
-      setProgress(100);
-      const filename = format === "xlsx" ? "micraft_leads_export.xlsx" : "micraft_leads_export.csv";
+      const disposition = res.headers.get("Content-Disposition");
+      let filename = `micraft_leads_export.${format}`;
+      if (disposition && disposition.includes("filename=")) {
+        filename = disposition.split("filename=")[1].replace(/"/g, "");
+      }
+
       triggerBlobDownload(blob, filename);
-      setCompleted(format);
-    } catch (err: unknown) {
+
+      setProgress(100);
+      setTimeout(() => {
+        setExporting(null);
+        setCompleted(format);
+        // Clear success message after 5 seconds
+        setTimeout(() => setCompleted(null), 5000);
+      }, 400);
+    } catch (err: any) {
       clearInterval(simId);
-      setError(err instanceof Error ? err.message : "Export failed. Please try again.");
-    } finally {
       setExporting(null);
+      setError(err.message || "An unexpected network error occurred.");
     }
   };
 
   return (
-    <div className="space-y-6 max-w-5xl mx-auto">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-extrabold text-[var(--foreground)] tracking-tight flex items-center gap-2.5">
-          <FileSpreadsheet className="w-7 h-7 text-cyan-500" />
-          <span>Excel &amp; CSV Export Generator</span>
-        </h1>
-        <p className="text-xs sm:text-sm text-[var(--foreground-secondary)] mt-1.5">
-          Export verified B2B lead intelligence with custom field column filtering and zero personal PII compliance.
-        </p>
+    <div className="p-6 max-w-5xl mx-auto space-y-6">
+      {/* Page Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-[var(--foreground)] tracking-tight">Reports & Export</h1>
+          <p className="text-sm text-[var(--foreground-muted)] mt-1">
+            Configure your lead data and export it for sales operations.
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <PillButton variant="ghost" size="sm" className="hidden sm:flex">
+            <FileCheck className="w-4 h-4 mr-2" />
+            Export History
+          </PillButton>
+        </div>
       </div>
 
-      {/* Export Configuration Card */}
-      <GlassCard glow="cyan" className="p-6 sm:p-8 space-y-6">
-        {/* Card Topbar */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[var(--card-border)] pb-5">
-          <div className="flex items-center gap-3.5">
-            <div className="w-10 h-10 rounded-xl bg-cyan-500/20 text-cyan-600 dark:text-cyan-400 flex items-center justify-center shrink-0">
-              <FileCheck className="w-5 h-5" />
-            </div>
+      <GlassCard className="p-6 md:p-8 space-y-8 shadow-sm">
+        {/* Export Field Selector Header */}
+        <div className="space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h2 className="text-base font-bold text-[var(--foreground)]">Field Selection &amp; Report Config</h2>
-              <p className="text-xs text-[var(--foreground-secondary)]">
-                Click any field badge to toggle inclusion in the exported report file.
+              <h2 className="text-base font-semibold text-[var(--foreground)] tracking-tight">Export Fields</h2>
+              <p className="text-xs text-[var(--foreground-muted)] mt-0.5">
+                Select the information you want to include in your export.
               </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2">
-            <span className="px-3 py-1 rounded-full text-xs font-mono font-bold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-              1,480 Leads In DB
-            </span>
-          </div>
-        </div>
-
-        {/* Dynamic Header Counter & Batch Toggles */}
-        <div className="space-y-3">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-[var(--foreground)] tracking-wide font-mono uppercase">
-                INCLUDED {selectedFields.size} OF {ALL_FIELDS.length} FIELD HEADERS
-              </span>
-              {selectedFields.size < ALL_FIELDS.length && (
-                <span className="text-[11px] font-medium text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 px-2 py-0.5 rounded-full border border-cyan-500/20 font-mono">
-                  {ALL_FIELDS.length - selectedFields.size} excluded
-                </span>
-              )}
-            </div>
-
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={handleSelectAll}
-                className="text-xs font-medium text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-1 px-2 py-1 rounded hover:bg-cyan-500/10 transition-colors"
-                title="Select all 21 fields"
-              >
-                <CheckSquare className="w-3.5 h-3.5" />
-                <span>Select All</span>
-              </button>
-              <span className="text-[var(--border-subtle)]">•</span>
-              <button
-                type="button"
-                onClick={handleDeselectOptional}
-                className="text-xs font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:underline flex items-center gap-1 px-2 py-1 rounded hover:bg-slate-500/10 transition-colors"
-                title="Deselect all optional fields"
-              >
-                <Square className="w-3.5 h-3.5" />
-                <span>Clear Optional</span>
-              </button>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-xs font-medium text-[var(--foreground)]">
+                <CheckCircle2 className="w-3.5 h-3.5 text-cyan-500" />
+                <span>{selectedFields.size} of {ALL_FIELDS.length} fields selected</span>
+              </div>
+              
+              <div className="flex items-center gap-1 bg-[var(--surface-elevated)] rounded-lg p-1 border border-[var(--border-subtle)]">
+                <button
+                  type="button"
+                  onClick={handleSelectAll}
+                  className="text-xs font-medium text-[var(--foreground)] hover:bg-[var(--surface-active)] px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5"
+                  title="Select all fields"
+                >
+                  <CheckSquare className="w-3.5 h-3.5 opacity-70" />
+                  Select All
+                </button>
+                <div className="w-px h-4 bg-[var(--border-subtle)]"></div>
+                <button
+                  type="button"
+                  onClick={handleClearAll}
+                  className="text-xs font-medium text-[var(--foreground-muted)] hover:text-[var(--foreground)] hover:bg-[var(--surface-active)] px-2.5 py-1.5 rounded-md transition-colors flex items-center gap-1.5"
+                  title="Clear optional fields"
+                >
+                  <Square className="w-3.5 h-3.5 opacity-70" />
+                  Clear All
+                </button>
+              </div>
             </div>
           </div>
 
-          {/* 21 Interactive Field Badges Grid */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5 pt-1">
+          {/* Compact Responsive 3-Column Grid */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 pt-2">
             {ALL_FIELDS.map((field) => {
               const isSelected = selectedFields.has(field.key);
               const isRequired = REQUIRED_FIELDS.has(field.key);
+              const isUnsupported = unsupportedFields.has(field.key);
 
               return (
                 <button
                   key={field.key}
                   type="button"
                   onClick={() => toggleField(field.key)}
-                  disabled={isRequired}
+                  disabled={isRequired && !isUnsupported}
                   aria-pressed={isSelected}
-                  title={
-                    isRequired
-                      ? `${field.label} is required as the primary entity identifier`
-                      : `Click to ${isSelected ? "exclude" : "include"} ${field.label}`
-                  }
-                  className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-xl border text-xs font-mono transition-all duration-150 text-left select-none ${
-                    isRequired
-                      ? "cursor-default bg-cyan-500/10 dark:bg-cyan-950/30 border-cyan-500/40 text-[var(--foreground)]"
+                  className={`group flex flex-col justify-center px-4 py-3 rounded-xl border text-sm transition-all duration-150 text-left select-none relative overflow-hidden h-[52px] ${
+                    isUnsupported
+                      ? "bg-amber-500/10 dark:bg-amber-950/30 border-amber-500/40 text-amber-900 dark:text-amber-200"
+                      : isRequired
+                      ? "cursor-default bg-cyan-500/5 dark:bg-cyan-950/20 border-cyan-500/30 text-[var(--foreground)]"
                       : isSelected
-                      ? "bg-[var(--surface-elevated)] hover:bg-cyan-500/10 border-cyan-500/50 dark:border-cyan-500/40 text-[var(--foreground)] shadow-sm"
-                      : "bg-slate-100/60 dark:bg-slate-900/30 hover:bg-slate-100 dark:hover:bg-slate-900/60 border-[var(--border-subtle)] text-[var(--foreground-muted)] opacity-60 hover:opacity-85"
+                      ? "bg-[var(--surface-elevated)] hover:bg-cyan-500/5 border-cyan-500/50 dark:border-cyan-500/40 text-[var(--foreground)] shadow-sm"
+                      : "bg-slate-50/50 dark:bg-slate-900/20 hover:bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--foreground-muted)] opacity-70 hover:opacity-100"
                   }`}
                 >
-                  {/* Checkbox indicator circle */}
-                  <motion.span
-                    className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 border transition-colors ${
-                      isSelected
-                        ? "bg-cyan-500 dark:bg-cyan-400 border-cyan-500 dark:border-cyan-400 text-slate-950"
-                        : "bg-transparent border-[var(--border-strong)] text-transparent"
-                    }`}
-                    animate={{
-                      scale: isSelected ? [1, 1.15, 1] : 1,
-                    }}
-                    transition={{ duration: 0.15 }}
-                  >
-                    {isSelected && <Check className="w-3 h-3 stroke-[3]" />}
-                  </motion.span>
+                  <div className="flex items-center justify-between w-full">
+                    <div className="flex items-center gap-3">
+                      {/* Checkbox indicator */}
+                      <motion.span
+                        className={`w-4 h-4 rounded-md flex items-center justify-center shrink-0 border transition-colors ${
+                          isUnsupported
+                            ? "bg-amber-500 dark:bg-amber-400 border-amber-500 text-slate-950"
+                            : isSelected
+                            ? "bg-cyan-500 dark:bg-cyan-400 border-cyan-500 dark:border-cyan-400 text-slate-950"
+                            : "bg-transparent border-[var(--border-strong)] text-transparent"
+                        }`}
+                        animate={{ scale: isSelected || isUnsupported ? [1, 1.1, 1] : 1 }}
+                        transition={{ duration: 0.15 }}
+                      >
+                        {(isSelected || isUnsupported) && <Check className="w-3 h-3 stroke-[3]" />}
+                      </motion.span>
 
-                  {/* Field Name Label */}
-                  <span
-                    className={`truncate font-semibold tracking-tight ${
-                      isSelected ? "text-[var(--foreground)]" : "text-[var(--foreground-muted)]"
-                    }`}
-                  >
-                    {field.label}
-                  </span>
+                      <span className={`truncate font-medium ${isUnsupported ? "font-semibold" : ""}`}>
+                        {field.key}
+                      </span>
+                    </div>
 
-                  {/* Status Badges */}
-                  {isRequired && (
-                    <span className="ml-auto flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase font-mono font-bold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
-                      <ShieldCheck className="w-2.5 h-2.5" />
-                      required
-                    </span>
-                  )}
+                    {/* Status Badges */}
+                    {isUnsupported ? (
+                      <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+                        <AlertCircle className="w-3 h-3" />
+                        Unavailable
+                      </span>
+                    ) : isRequired ? (
+                      <span className="flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] uppercase font-bold text-cyan-600 dark:text-cyan-400">
+                        Required
+                      </span>
+                    ) : null}
+                  </div>
                 </button>
               );
             })}
           </div>
         </div>
 
-        {/* Progress Bar & Export Action Button */}
-        <div className="pt-5 border-t border-[var(--card-border)] space-y-4">
+        {/* Action & Feedback Area */}
+        <div className="pt-6 border-t border-[var(--card-border)] space-y-5">
+          
+          <AnimatePresence mode="popLayout">
+            {error && (
+              <motion.div 
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.95 }}
+                transition={{ duration: 0.2 }}
+                className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-sm font-medium flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+              >
+                <div className="flex items-start gap-3">
+                  <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+                  <div>
+                    <h3 className="font-semibold text-amber-800 dark:text-amber-300">⚠ Export couldn't be completed</h3>
+                    <p className="text-amber-700/90 dark:text-amber-200/80 mt-0.5 text-xs">
+                      {error} Review the highlighted fields and try again.
+                    </p>
+                  </div>
+                </div>
+                {unsupportedFields.size > 0 && (
+                  <button 
+                    onClick={removeUnsupported}
+                    className="shrink-0 px-3 py-1.5 bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-200 rounded-lg text-xs font-semibold transition-colors"
+                  >
+                    Remove Unsupported
+                  </button>
+                )}
+              </motion.div>
+            )}
+
+            {completed && !exporting && !error && (
+              <motion.div
+                initial={{ opacity: 0, scale: 0.95 }}
+                animate={{ opacity: 1, scale: 1 }}
+                exit={{ opacity: 0 }}
+                transition={{ type: "spring", stiffness: 400, damping: 25 }}
+                className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-sm font-medium flex items-center gap-3 shadow-sm"
+              >
+                <div className="w-8 h-8 rounded-full bg-emerald-500/20 flex items-center justify-center shrink-0">
+                  <CheckCircle2 className="w-5 h-5 text-emerald-600 dark:text-emerald-400" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-emerald-700 dark:text-emerald-300">✓ Export ready</h3>
+                  <p className="text-emerald-600/90 dark:text-emerald-400/90 mt-0.5 text-xs">
+                    Your {completed.toUpperCase()} file has been generated successfully.
+                  </p>
+                </div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
           {exporting && (
-            <div className="space-y-2">
-              <div className="flex items-center justify-between text-xs font-mono font-bold text-cyan-600 dark:text-cyan-400">
-                <span>
-                  Generating {exporting.toUpperCase()} with {selectedFields.size} selected columns...
+            <div className="space-y-2 p-4 rounded-xl bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
+              <div className="flex items-center justify-between text-xs font-medium text-cyan-600 dark:text-cyan-400">
+                <span className="flex items-center gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  Preparing {exporting.toUpperCase()}...
                 </span>
-                <span>{progress}%</span>
+                <span className="font-mono">{progress}%</span>
               </div>
-              <div className="h-3 w-full rounded-full bg-[var(--surface-elevated)] overflow-hidden border border-[var(--border-subtle)]">
+              <div className="h-2 w-full rounded-full bg-[var(--surface-active)] overflow-hidden">
                 <div
                   style={{ width: `${progress}%` }}
-                  className="h-full bg-gradient-to-r from-cyan-500 via-teal-400 to-emerald-400 transition-all duration-200"
+                  className="h-full bg-cyan-500 dark:bg-cyan-400 transition-all duration-200"
                 />
               </div>
             </div>
           )}
 
-          {completed && !exporting && (
-            <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-medium flex items-center gap-2.5 animate-fade-in-up">
-              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-              <span>
-                {completed === "csv" ? "CSV" : "Excel (.xlsx)"} file downloaded with {selectedFields.size} custom columns!
-              </span>
-            </div>
-          )}
-
-          {error && (
-            <div className="p-4 rounded-2xl bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-medium flex items-center gap-2.5">
-              <AlertCircle className="w-4 h-4 text-red-500 shrink-0" />
-              <span>{error}</span>
-            </div>
-          )}
-
           <div className="flex flex-col sm:flex-row gap-3">
-            <PillButton
-              variant="cyan"
-              size="lg"
+            <button
               onClick={() => handleExport("csv")}
               disabled={!!exporting || selectedFields.size === 0}
-              className="flex-1"
+              className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-cyan-600 hover:bg-cyan-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5"
             >
               {exporting === "csv" ? (
                 <>
-                  <RefreshCw className="w-5 h-5 animate-spin" />
-                  <span>Generating CSV ({selectedFields.size} cols)...</span>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  Preparing CSV...
                 </>
               ) : (
                 <>
-                  <Download className="w-5 h-5" />
-                  <span>Export CSV ({selectedFields.size} columns)</span>
+                  <Download className="w-4 h-4" />
+                  Export CSV
                 </>
               )}
-            </PillButton>
+            </button>
 
-            <PillButton
-              variant="violet"
-              size="lg"
+            <button
               onClick={() => handleExport("xlsx")}
               disabled={!!exporting || selectedFields.size === 0}
-              className="flex-1"
+              className="flex-1 flex items-center justify-center gap-2 px-5 py-3 rounded-xl bg-[var(--surface-elevated)] hover:bg-[var(--surface-active)] border border-[var(--border-strong)] disabled:opacity-50 disabled:cursor-not-allowed text-[var(--foreground)] text-sm font-medium shadow-sm hover:shadow-md transition-all duration-200 hover:-translate-y-0.5"
             >
               {exporting === "xlsx" ? (
                 <>
-                  <RefreshCw className="w-5 h-5 animate-spin" />
-                  <span>Generating Excel ({selectedFields.size} cols)...</span>
+                  <RefreshCw className="w-4 h-4 animate-spin" />
+                  Preparing Excel...
                 </>
               ) : (
                 <>
-                  <Table className="w-5 h-5" />
-                  <span>Export Excel (.xlsx)</span>
+                  <FileSpreadsheet className="w-4 h-4 text-[var(--foreground-muted)]" />
+                  Export Excel
                 </>
               )}
-            </PillButton>
+            </button>
           </div>
         </div>
       </GlassCard>

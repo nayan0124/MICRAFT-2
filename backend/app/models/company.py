@@ -18,12 +18,20 @@ from app.core.database import Base
 
 
 class ProductOpportunity(str, enum.Enum):
-    MES = "MES"
-    DMS = "DMS"
-    COURIER = "COURIER"
-    MULTIPLE = "MULTIPLE"
+    # ── Primary products (original spec — required classification) ─────────────
+    MES = "MES"                # Micraft MES — Manufacturing Execution System
+    DMS = "DMS"                # DoxCraft DMS — Document Management System
+    COURIER = "COURIER"        # CMS / Courier Aggregator — Courier Management
+    MULTIPLE = "MULTIPLE"      # Company fits multiple primary products
     NOT_RELEVANT = "NOT_RELEVANT"
     PENDING = "PENDING"
+    # ── Extended fit products (real Micraft catalog — secondary/additional fit) ─
+    TMS = "TMS"                # Mate TMS — Transport & Fleet Management
+    WMS = "WMS"                # Micraft WMS — Warehouse Management
+    CAL = "CAL"                # PrecisionCAL — Calibration Management
+    CRAFTMATE = "CRAFTMATE"    # CraftMate — Visitor & Gate Pass Management
+    CRM = "CRM"                # Micraft CRM — Customer Relationship Management
+    AI_BOT = "AI_BOT"          # Reptile AI Bot — AI Chatbot / Automation
 
 
 class LeadPriority(str, enum.Enum):
@@ -64,6 +72,11 @@ class Company(Base):
 
     # ── Raw / Extra Data ────────────────────────────────────────────────────
     raw_data = Column(JSON, nullable=True)
+
+    # ── Extended Fit Tags (secondary Micraft products beyond primary classification) ─
+    # JSON list of ProductOpportunity values, e.g. ["WMS", "TMS"]
+    # Always separate from primary product_opportunity — never replaces it.
+    extended_fit_tags = Column(JSON, nullable=True, default=list)
 
     # ── AI Classification (Module 3) ─────────────────────────────────────────
     product_opportunity = Column(

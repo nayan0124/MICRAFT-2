@@ -11,11 +11,19 @@ from app.core.database import Base
 # ─── Enums ───────────────────────────────────────────────────────────────────
 
 class ProductOpportunityEnum(str, enum.Enum):
-    MES = "MES"
-    DMS = "DMS"
-    COURIER = "COURIER"
-    MULTIPLE = "MULTIPLE"
+    # ── Primary products (original spec — required classification) ─────────────
+    MES = "MES"                # Micraft MES — Manufacturing Execution System
+    DMS = "DMS"                # DoxCraft DMS — Document Management System
+    COURIER = "COURIER"        # CMS / Courier Aggregator — Courier Management
+    MULTIPLE = "MULTIPLE"      # Company fits multiple primary products
     NOT_RELEVANT = "NOT_RELEVANT"
+    # ── Extended fit products (real Micraft catalog — secondary/additional fit) ─
+    TMS = "TMS"                # Mate TMS — Transport & Fleet Management
+    WMS = "WMS"                # Micraft WMS — Warehouse Management
+    CAL = "CAL"                # PrecisionCAL — Calibration Management
+    CRAFTMATE = "CRAFTMATE"    # CraftMate — Visitor & Gate Pass Management
+    CRM = "CRM"                # Micraft CRM — Customer Relationship Management
+    AI_BOT = "AI_BOT"          # Reptile AI Bot — AI Chatbot / Automation
 
 
 class QualificationStatus(str, enum.Enum):
@@ -50,6 +58,15 @@ class BusinessRequirement(Base):
     requirement_text = Column(Text, nullable=False)
     recommended_product = Column(Enum(ProductOpportunityEnum), nullable=False)
     ai_reasoning = Column(Text, nullable=True)
+    # ── Two-Part Auditable AI Reasoning (Section 3 of Go-Live spec) ────────────
+    # NEVER collapse these two fields into one paragraph.
+    # Sales reps need "why" at a glance; "how" is for verification before a call.
+    ai_reasoning_why = Column(Text, nullable=True)
+    # "Why this lead matters" — grounded in specific operational signals
+    # e.g. "40,000 sq ft multi-line plant, Bajaj Auto customer, shop-floor tracking likely manual"
+    ai_reasoning_source_trail = Column(Text, nullable=True)
+    # "How we found it" — auditable provenance: source, URL, collection date
+    # e.g. "Sourced via company About Us page, cross-referenced Chakan MIDC directory"
     confidence = Column(Integer, default=75, nullable=False)  # 0-100
     # Tracks whether this record was produced by the real LLM path or rule-based fallback.
     # "llm" = actual LLM API response. "rule_based" = deterministic template fallback.
@@ -95,7 +112,7 @@ class Contact(Base):
     id = Column(Integer, primary_key=True, index=True)
     company_id = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, index=True)
     decision_maker_id = Column(Integer, ForeignKey("decision_makers.id", ondelete="SET NULL"), nullable=True, index=True)
-    name = Column(String, nullable=False)
+    name = Column(String, nullable=True)
     designation = Column(String, nullable=True)
     department = Column(String, nullable=True)
     email_public = Column(String, nullable=True)
@@ -109,7 +126,7 @@ class Contact(Base):
     )
     is_public_data = Column(Boolean, default=True, nullable=False)
     # Module 6: date_discovered is MANDATORY — when was this data collected?
-    date_discovered = Column(DateTime, nullable=False)
+    date_discovered = Column(DateTime, default=datetime.utcnow, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
 
     decision_maker = relationship("DecisionMaker", back_populates="contacts")
@@ -160,6 +177,12 @@ class LeadQualification(Base):
     company_id = Column(Integer, ForeignKey("companies.id", ondelete="CASCADE"), nullable=False, unique=True, index=True)
     status = Column(Enum(QualificationStatus), nullable=False)
     reasoning = Column(Text, nullable=True)
+    # ── Two-Part Auditable AI Reasoning (Section 3 of Go-Live spec) ────────────
+    # NEVER collapse these into one block. Split display in frontend always.
+    ai_reasoning_why = Column(Text, nullable=True)
+    # "Why this lead matters" — specific signals mapped to real Micraft product capabilities
+    ai_reasoning_source_trail = Column(Text, nullable=True)
+    # "How we found it" — literal, auditable source trail with URL + collection date
     # "llm" = actual LLM API response. "rule_based" = deterministic fallback.
     generation_method = Column(String, default="rule_based", nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)

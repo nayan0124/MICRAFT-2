@@ -8,7 +8,6 @@ import { OpportunityBadge, ProductOpportunity } from "@/components/ui/Opportunit
 import { ModalOverlay } from "@/components/ui/ModalOverlay";
 import { ClayButton } from "@/components/ui/ClayButton";
 import { GlassCard } from "@/components/ui/GlassCard";
-import { INITIAL_COMPANIES, CompanyLead } from "@/lib/mockData";
 import { AnimatedSearchBar } from "@/components/ui/AnimatedSearchBar";
 import { api } from "@/lib/api";
 import { useUnifiedLeads } from "@/hooks/useUnifiedLeads";
@@ -40,12 +39,13 @@ export default function LeadDatabasePage() {
   const [newCity, setNewCity] = useState("Pune");
   const [newProduct, setNewProduct] = useState<ProductOpportunity>("MES");
 
-  const [localAddedLeads, setLocalAddedLeads] = useState<any[]>([]);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [addError, setAddError] = useState<string | null>(null);
 
   const debouncedQuery = useDebounce(searchQuery, 500);
 
   // Query unified leads via TanStack Query
-  const { data: unifiedData, isLoading } = useUnifiedLeads({
+  const { data: unifiedData, isLoading, refetch } = useUnifiedLeads({
     q: debouncedQuery.trim() || undefined,
     product: selectedProduct !== "ALL" ? selectedProduct : undefined,
     status: selectedPriority !== "ALL" ? selectedPriority.toUpperCase() : undefined,
@@ -53,7 +53,7 @@ export default function LeadDatabasePage() {
     limit: 100,
   });
 
-  const leads: any[] = [...localAddedLeads, ...((unifiedData?.leads as any[]) || INITIAL_COMPANIES)];
+  const leads: any[] = (unifiedData?.leads as any[]) || [];
 
   const handleExportCSV = async () => {
     setIsExporting(true);
@@ -84,23 +84,27 @@ export default function LeadDatabasePage() {
     }
   };
 
-  const handleAddLead = (e: React.FormEvent) => {
+  const handleAddLead = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newCompName) return;
-    const newLead = {
-      id: Date.now(),
-      name: newCompName,
-      industry: newIndustry,
-      city: newCity,
-      product_opportunity: newProduct,
-      opportunity_confidence: 0.95,
-      sales_stage: "NEW_LEAD",
-      score: { overall_score: 85 },
-      qualification: { status: "HOT" },
-    };
-    setLocalAddedLeads((prev) => [newLead, ...prev]);
-    setNewCompName("");
-    setIsAddModalOpen(false);
+    if (!newCompName.trim()) return;
+    setIsSubmitting(true);
+    setAddError(null);
+    try {
+      await api.createCompany({
+        name: newCompName.trim(),
+        industry: newIndustry.trim(),
+        city: newCity.trim() || undefined,
+        product_opportunity: newProduct,
+        opportunity_confidence: 0.90,
+      });
+      setNewCompName("");
+      setIsAddModalOpen(false);
+      refetch();
+    } catch (err: any) {
+      setAddError(err?.message || "Failed to create company lead.");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -425,16 +429,28 @@ export default function LeadDatabasePage() {
                   <option value="MES">MES (Manufacturing Execution Systems)</option>
                   <option value="DMS">DMS (Document Management Systems)</option>
                   <option value="COURIER">Courier Management Software</option>
+                  <option value="TMS">TMS (Transport & Fleet Management)</option>
+                  <option value="WMS">WMS (Warehouse Management)</option>
+                  <option value="CAL">PrecisionCAL (Calibration Management)</option>
+                  <option value="CRAFTMATE">CraftMate (Visitor & Gate Pass)</option>
+                  <option value="CRM">Micraft CRM (Customer Relationships)</option>
+                  <option value="AI_BOT">Reptile AI Bot (Automation)</option>
                   <option value="MULTIPLE">Multiple Products</option>
                 </select>
               </div>
+
+              {addError && (
+                <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/30 text-rose-400 text-xs font-sans">
+                  {addError}
+                </div>
+              )}
 
               <div className="pt-4 flex items-center justify-end gap-3 border-t border-white/12">
                 <ClayButton type="button" variant="ghost" size="sm" onClick={() => setIsAddModalOpen(false)}>
                   Cancel
                 </ClayButton>
-                <ClayButton type="submit" variant="primary" size="sm">
-                  Save Lead to Database
+                <ClayButton type="submit" variant="primary" size="sm" disabled={isSubmitting}>
+                  {isSubmitting ? "Saving..." : "Save Lead to Database"}
                 </ClayButton>
               </div>
             </form>

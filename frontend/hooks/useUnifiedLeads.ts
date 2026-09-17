@@ -3,7 +3,7 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, LeadListParams } from "@/lib/api";
 import { queryKeys } from "@/lib/query-client";
-import type { UnifiedLeadRead, PaginatedLeadsResponse, SmartSearchResult } from "@/types/api";
+import type { UnifiedLeadRead, PaginatedLeadsResponse, SmartSearchResult, DashboardSummaryResponse } from "@/types/api";
 
 // ─── Module 10: Unified Leads Query Hook ──────────────────────────────────────
 
@@ -143,5 +143,15 @@ export function useSmartSearch(query: string, enabled = false) {
     queryKey: queryKeys.search.smart(query),
     queryFn: () => api.smartSearch(query),
     enabled: enabled && query.trim().length > 0,
+  });
+}
+
+// ─── Dashboard Overview Summary Hook ──────────────────────────────────────────
+
+export function useDashboardSummary() {
+  return useQuery<DashboardSummaryResponse, Error>({
+    queryKey: queryKeys.dashboard.summary(),
+    queryFn: () => api.getDashboardSummary(),
+    staleTime: 60 * 1000,
   });
 }

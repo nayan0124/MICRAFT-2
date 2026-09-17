@@ -62,6 +62,25 @@ export function OpportunityBadge({
         label: "Multiple Fit",
       };
     }
+    // Extended fit products
+    if (oppLower === "tms") {
+      return { bg: "bg-blue-500/10 border-blue-500/25 text-blue-500 font-semibold", dot: "bg-blue-500", icon: Truck, label: "TMS Opportunity" };
+    }
+    if (oppLower === "wms") {
+      return { bg: "bg-teal-500/10 border-teal-500/25 text-teal-500 font-semibold", dot: "bg-teal-500", icon: Layers, label: "WMS Opportunity" };
+    }
+    if (oppLower === "cal") {
+      return { bg: "bg-rose-500/10 border-rose-500/25 text-rose-500 font-semibold", dot: "bg-rose-500", icon: HelpCircle, label: "Calibration Opportunity" };
+    }
+    if (oppLower === "craftmate") {
+      return { bg: "bg-fuchsia-500/10 border-fuchsia-500/25 text-fuchsia-500 font-semibold", dot: "bg-fuchsia-500", icon: HelpCircle, label: "Visitor Mgmt Opportunity" };
+    }
+    if (oppLower === "crm") {
+      return { bg: "bg-orange-500/10 border-orange-500/25 text-orange-500 font-semibold", dot: "bg-orange-500", icon: HelpCircle, label: "CRM Opportunity" };
+    }
+    if (oppLower === "ai_bot") {
+      return { bg: "bg-indigo-500/10 border-indigo-500/25 text-indigo-500 font-semibold", dot: "bg-indigo-500", icon: Layers, label: "AI Bot Opportunity" };
+    }
     return {
       bg: "bg-[var(--badge-neutral-bg)] border-[var(--badge-neutral-border)] text-[var(--badge-neutral-text)] font-semibold",
       dot: "bg-slate-400 text-slate-400",

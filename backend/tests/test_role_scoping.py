@@ -31,30 +31,30 @@ def setup_rbac_data():
     db = next(get_db())
 
     # Create users
-    admin = db.query(User).filter_by(email="rbac_admin@micraft.sol").first()
+    admin = db.query(User).filter_by(email="rbac_admin@micraft.solutions").first()
     if not admin:
         admin = User(
-            email="rbac_admin@micraft.sol",
+            email="rbac_admin@micraft.solutions",
             hashed_password=get_password_hash("TestPass123!"),
             full_name="RBAC Admin",
             role=UserRole.ADMIN
         )
         db.add(admin)
 
-    sales_a = db.query(User).filter_by(email="rbac_sales_a@micraft.sol").first()
+    sales_a = db.query(User).filter_by(email="rbac_sales_a@micraft.solutions").first()
     if not sales_a:
         sales_a = User(
-            email="rbac_sales_a@micraft.sol",
+            email="rbac_sales_a@micraft.solutions",
             hashed_password=get_password_hash("TestPass123!"),
             full_name="Sales Owner A",
             role=UserRole.SALES_OWNER
         )
         db.add(sales_a)
 
-    sales_b = db.query(User).filter_by(email="rbac_sales_b@micraft.sol").first()
+    sales_b = db.query(User).filter_by(email="rbac_sales_b@micraft.solutions").first()
     if not sales_b:
         sales_b = User(
-            email="rbac_sales_b@micraft.sol",
+            email="rbac_sales_b@micraft.solutions",
             hashed_password=get_password_hash("TestPass123!"),
             full_name="Sales Owner B",
             role=UserRole.SALES_OWNER
@@ -103,7 +103,7 @@ def setup_rbac_data():
     from datetime import datetime, timedelta
     task_b = FollowUpTask(
         company_id=lead_b.id,
-        assigned_to="rbac_sales_b@micraft.sol",
+        assigned_to="rbac_sales_b@micraft.solutions",
         assigned_to_user_id=sales_b.id,
         description="Follow up with procurement team B",
         due_date=datetime.utcnow() + timedelta(days=2),

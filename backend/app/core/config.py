@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = Field(
         default="CHANGE_ME_IN_DOT_ENV_super-secret-jwt-key-micraft-2026",
         description="JWT signing secret — override in .env for production",
+        validation_alias="JWT_SECRET",
     )
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 30  # Short-lived 30 minute access token

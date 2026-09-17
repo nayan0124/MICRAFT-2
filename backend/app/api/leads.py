@@ -14,7 +14,7 @@ from pydantic import BaseModel
 
 from fastapi import APIRouter, Depends, Query, Response, HTTPException
 from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import or_, desc, asc
+from sqlalchemy import or_, desc, asc, String, cast
 
 from app.core.config import settings
 from app.core.database import get_db
@@ -96,7 +96,7 @@ def invalidate_lead_cache(company_id: Optional[int] = None) -> None:
 def list_unified_leads(
     response: Response,
     q: Optional[str] = Query(None, description="Search term for company name, industry, or description"),
-    product: Optional[str] = Query(None, description="Product opportunity filter: MES, DMS, COURIER, MULTIPLE"),
+    product: Optional[str] = Query(None, description="Product opportunity filter: MES, DMS, COURIER, TMS, WMS, CAL, CRAFTMATE, CRM, AI_BOT, MULTIPLE"),
     industry: Optional[str] = Query(None),
     location: Optional[str] = Query(None),
     size_range: Optional[str] = Query(None),
@@ -135,17 +135,8 @@ def list_unified_leads(
     response.headers["X-Cache"] = "MISS"
     response.headers["Cache-Control"] = "public, max-age=120"
 
-    # ── Base query with eager-loads (eliminates N+1) ──────────────────────────
-    base_query = (
-        db.query(Company)
-        .options(
-            joinedload(Company.business_requirements),
-            joinedload(Company.decision_makers).joinedload(DecisionMaker.contacts),
-            joinedload(Company.lead_qualification),
-            joinedload(Company.lead_score),
-            joinedload(Company.product_recommendation),
-        )
-    )
+    # ── Filtered Base Query (without joinedload for accurate, lightweight count) ──
+    base_query = db.query(Company)
 
     # ── Role Scoping Enforcement (Admin vs Sales Owner) ───────────────────────
     base_query = apply_lead_scope(base_query, current_user, owner_scope)
@@ -159,14 +150,22 @@ def list_unified_leads(
             or_(
                 Company.name.ilike(term),
                 Company.industry.ilike(term),
+                Company.sub_industry.ilike(term),
                 Company.description.ilike(term),
                 Company.city.ilike(term),
+                Company.state.ilike(term),
             )
         )
 
-    # 2. Product opportunity — uses ix_company_opportunity_stage_industry composite index
+    # 2. Product opportunity — matches primary product or secondary extended_fit_tags
     if product and product.upper() != "ALL":
-        base_query = base_query.filter(Company.product_opportunity == product.upper())
+        prod_val = product.upper()
+        base_query = base_query.filter(
+            or_(
+                Company.product_opportunity == prod_val,
+                cast(Company.extended_fit_tags, String).ilike(f"%{prod_val}%"),
+            )
+        )
 
     # 3. Industry
     if industry and industry.strip():
@@ -201,39 +200,57 @@ def list_unified_leads(
     if max_score is not None:
         base_query = base_query.filter(Company.lead_score_cached <= max_score)
 
-    # ── Count (before pagination) ─────────────────────────────────────────────
-    # Use a lightweight subquery for count to avoid loading all joined records
-    total_count = db.query(Company.id).filter(
-        *[c for c in base_query.whereclause.clauses] if hasattr(base_query.whereclause, 'clauses') else []
-    ).count() if False else base_query.count()
+    # 9. Verified Contact presence
+    if has_verified_contact is True:
+        base_query = base_query.filter(
+            Company.contacts.any(Contact.verification_status == "VERIFIED")
+        )
+    elif has_verified_contact is False:
+        base_query = base_query.filter(
+            ~Company.contacts.any(Contact.verification_status == "VERIFIED")
+        )
+
+    # ── Count (accurate single-table count before pagination) ──────────────────
+    total_count = base_query.count()
 
     # ── Sort ──────────────────────────────────────────────────────────────────
     if sort_by == "date_desc":
-        base_query = base_query.order_by(desc(Company.created_at))
+        sort_query = base_query.order_by(desc(Company.created_at))
     elif sort_by == "name_asc":
-        base_query = base_query.order_by(asc(Company.name))
+        sort_query = base_query.order_by(asc(Company.name))
     elif sort_by == "score_asc":
-        base_query = base_query.order_by(asc(Company.lead_score_cached))
+        sort_query = base_query.order_by(asc(Company.lead_score_cached))
     else:
         # score_desc (default) — uses ix_company_score_priority
-        base_query = base_query.order_by(desc(Company.lead_score_cached))
+        sort_query = base_query.order_by(desc(Company.lead_score_cached))
+
+    # ── Apply Eager Joins (single batch query eliminates N+1) ─────────────────
+    eager_query = sort_query.options(
+        joinedload(Company.business_requirements),
+        joinedload(Company.decision_makers).joinedload(DecisionMaker.contacts),
+        joinedload(Company.contacts),
+        joinedload(Company.lead_qualification),
+        joinedload(Company.lead_score),
+        joinedload(Company.product_recommendation),
+    )
 
     # ── Paginate ──────────────────────────────────────────────────────────────
     offset_val = max(0, (page - 1) * limit)
-    companies = base_query.offset(offset_val).limit(limit).all()
+    companies = eager_query.offset(offset_val).limit(limit).all()
 
-    # ── Assemble response (no extra DB queries — data loaded by joinedload) ───
+    # ── Assemble response (zero extra queries — all entities eager-loaded) ───
     leads_data = []
     for comp in companies:
-        # All related data is already in memory — zero additional DB round-trips
         req = comp.business_requirements[0] if comp.business_requirements else None
-        dm = comp.decision_makers[0] if comp.decision_makers else None  # ordered by rank
+        dm = comp.decision_makers[0] if comp.decision_makers else None
         contact = dm.contacts[0] if (dm and dm.contacts) else (
             comp.contacts[0] if comp.contacts else None
         )
         qual = comp.lead_qualification
         score = comp.lead_score
         rec = comp.product_recommendation
+
+        enrichment_data = comp.raw_data.get("enrichment", {}) if isinstance(comp.raw_data, dict) else {}
 
         leads_data.append({
             "id": comp.id,
@@ -250,6 +267,8 @@ def list_unified_leads(
             "employee_count_approx": comp.employee_count_approx,
             "product_opportunity": comp.product_opportunity,
             "opportunity_confidence": comp.opportunity_confidence,
+            "extended_fit_tags": comp.extended_fit_tags or [],
+            "certifications": enrichment_data.get("certifications", []),
             "sales_stage": comp.sales_stage,
             "sales_owner": comp.sales_owner,
             "sales_owner_id": comp.sales_owner_id,
@@ -259,14 +278,17 @@ def list_unified_leads(
                 "recommended_product": req.recommended_product if req else None,
                 "requirement_text": req.requirement_text if req else None,
                 "ai_reasoning": req.ai_reasoning if req else None,
+                "ai_reasoning_why": getattr(req, "ai_reasoning_why", None) if req else None,
+                "ai_reasoning_source_trail": getattr(req, "ai_reasoning_source_trail", None) if req else None,
                 "confidence": req.confidence if req else 0,
+                "generation_method": getattr(req, "generation_method", None) if req else None,
             } if req else None,
 
             "primary_decision_maker": {
                 "name": dm.name if dm else None,
                 "title": dm.title if dm else None,
                 "department": dm.department if dm else None,
-                "rank": dm.rank if dm else 3,
+                "rank": dm.rank if dm else 1,
                 "reasoning": dm.reasoning if dm else None,
             } if dm else None,
 
@@ -284,17 +306,23 @@ def list_unified_leads(
             "qualification": {
                 "status": qual.status if qual else "COLD",
                 "reasoning": qual.reasoning if qual else None,
+                "ai_reasoning_why": getattr(qual, "ai_reasoning_why", None) if qual else None,
+                "ai_reasoning_source_trail": getattr(qual, "ai_reasoning_source_trail", None) if qual else None,
+                "generation_method": getattr(qual, "generation_method", None) if qual else None,
             } if qual else None,
 
             "score": {
                 "overall_score": score.overall_score if score else comp.lead_score_cached,
                 "factors": score.factors if score else {},
+                "generation_method": getattr(score, "generation_method", None) if score else None,
             } if score else None,
 
             "recommendation": {
                 "recommended_product": rec.recommended_product if rec else comp.product_opportunity,
                 "match_score": rec.match_score if rec else 75,
                 "reasoning": rec.reasoning if rec else None,
+                "alternative_products": getattr(rec, "alternative_products", []) if rec else [],
+                "generation_method": getattr(rec, "generation_method", None) if rec else None,
             } if rec else None,
         })
 

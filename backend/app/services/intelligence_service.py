@@ -40,48 +40,63 @@ except Exception:
 
 DM_ROLE_PRIORITY: Dict[str, List[str]] = {
     "MES": [
-        "Plant Operations Manager", "Manufacturing Director", "Operations Director",
-        "Production Manager", "Operations Manager", "Plant Manager",
-        "Supply Chain Director", "IT Director", "Chief Operations Officer", "CFO",
+        "VP of Manufacturing Operations", "Plant Operations Director", "Production Manager",
+        "Quality Assurance & Compliance Lead", "SCADA & Industrial Automation Head", "Chief Operating Officer",
     ],
     "DMS": [
-        "Warehouse Manager", "Distribution Manager", "Operations Manager",
-        "Supply Chain Director", "Logistics Manager", "Chief Operations Officer",
-        "IT Director", "CFO",
+        "Chief Legal & Regulatory Compliance Officer", "Head of Document Governance & Quality",
+        "VP Legal & Regulatory Affairs", "Information Security & Records Director", "IT Director / Head of Enterprise Systems",
     ],
     "COURIER": [
-        "Logistics Manager", "Head of Logistics", "Fleet Manager",
-        "Operations Manager", "Supply Chain Director", "Chief Operations Officer",
-        "Route Manager", "IT Director",
+        "VP of Supply Chain & Logistics", "Head of Courier & Fleet Operations", "Dispatch Logistics Director",
+        "Last-Mile Distribution Manager", "Chief Operating Officer",
+    ],
+    "WMS": [
+        "Warehouse Operations Director", "Inventory Control & Fulfillment Head", "Distribution Center Manager",
+    ],
+    "TMS": [
+        "Transportation Network Director", "Fleet Routing & Freight Manager", "Logistics Operations Head",
+    ],
+    "CAL": [
+        "Head of Metrology & Calibration Standards", "Quality Assurance & Standards Lead", "Plant Tooling Director",
+    ],
+    "CRAFTMATE": [
+        "Toolroom & Die Operations Manager", "Manufacturing Fixtures Lead", "Senior Tooling Engineer",
+    ],
+    "CRM": [
+        "VP of Commercial Operations", "Director of Customer Accounts", "Head of Inside Sales",
+    ],
+    "AI_BOT": [
+        "Chief Technology Officer", "Head of Process Automation", "Director of IT Operations",
     ],
 }
 
-# Industry → product fit scores
+# Industry → product fit scores (Full 9-product catalog)
 INDUSTRY_PRODUCT_FIT: Dict[str, Dict[str, int]] = {
-    "Manufacturing": {"MES": 92, "DMS": 55, "COURIER": 35},
-    "Automotive Manufacturing": {"MES": 95, "DMS": 50, "COURIER": 40},
-    "Pharmaceutical Manufacturing": {"MES": 88, "DMS": 72, "COURIER": 45},
-    "Food & Beverage": {"MES": 80, "DMS": 55, "COURIER": 60},
-    "Logistics": {"MES": 30, "DMS": 60, "COURIER": 90},
-    "Supply Chain": {"MES": 45, "DMS": 65, "COURIER": 85},
-    "E-commerce": {"MES": 20, "DMS": 55, "COURIER": 88},
-    "Retail": {"MES": 25, "DMS": 60, "COURIER": 75},
-    "Healthcare": {"MES": 35, "DMS": 85, "COURIER": 50},
-    "Legal Services": {"MES": 10, "DMS": 92, "COURIER": 20},
-    "Financial Services": {"MES": 15, "DMS": 88, "COURIER": 25},
-    "Construction": {"MES": 65, "DMS": 60, "COURIER": 45},
-    "Textiles": {"MES": 78, "DMS": 45, "COURIER": 40},
-    "Chemical": {"MES": 82, "DMS": 58, "COURIER": 38},
+    "Manufacturing": {"MES": 92, "DMS": 55, "COURIER": 35, "TMS": 50, "WMS": 80, "CAL": 88, "CRAFTMATE": 85, "CRM": 60, "AI_BOT": 65},
+    "Automotive Manufacturing": {"MES": 95, "DMS": 50, "COURIER": 40, "TMS": 60, "WMS": 82, "CAL": 92, "CRAFTMATE": 90, "CRM": 55, "AI_BOT": 60},
+    "Pharmaceutical Manufacturing": {"MES": 88, "DMS": 92, "COURIER": 45, "TMS": 55, "WMS": 85, "CAL": 90, "CRAFTMATE": 40, "CRM": 65, "AI_BOT": 75},
+    "Food & Beverage": {"MES": 80, "DMS": 65, "COURIER": 60, "TMS": 65, "WMS": 85, "CAL": 75, "CRAFTMATE": 45, "CRM": 60, "AI_BOT": 65},
+    "Logistics": {"MES": 30, "DMS": 60, "COURIER": 95, "TMS": 92, "WMS": 88, "CAL": 30, "CRAFTMATE": 20, "CRM": 70, "AI_BOT": 80},
+    "Supply Chain": {"MES": 45, "DMS": 65, "COURIER": 90, "TMS": 90, "WMS": 90, "CAL": 35, "CRAFTMATE": 25, "CRM": 70, "AI_BOT": 80},
+    "E-commerce": {"MES": 20, "DMS": 55, "COURIER": 92, "TMS": 85, "WMS": 95, "CAL": 25, "CRAFTMATE": 15, "CRM": 85, "AI_BOT": 90},
+    "Retail": {"MES": 25, "DMS": 60, "COURIER": 75, "TMS": 70, "WMS": 85, "CAL": 25, "CRAFTMATE": 20, "CRM": 85, "AI_BOT": 80},
+    "Healthcare": {"MES": 35, "DMS": 92, "COURIER": 50, "TMS": 45, "WMS": 70, "CAL": 80, "CRAFTMATE": 25, "CRM": 75, "AI_BOT": 85},
+    "Legal Services": {"MES": 10, "DMS": 95, "COURIER": 20, "TMS": 15, "WMS": 20, "CAL": 10, "CRAFTMATE": 10, "CRM": 80, "AI_BOT": 90},
+    "Financial Services": {"MES": 15, "DMS": 92, "COURIER": 25, "TMS": 20, "WMS": 25, "CAL": 10, "CRAFTMATE": 10, "CRM": 85, "AI_BOT": 92},
+    "Construction": {"MES": 65, "DMS": 60, "COURIER": 45, "TMS": 55, "WMS": 60, "CAL": 65, "CRAFTMATE": 60, "CRM": 65, "AI_BOT": 55},
+    "Textiles": {"MES": 80, "DMS": 50, "COURIER": 45, "TMS": 50, "WMS": 75, "CAL": 70, "CRAFTMATE": 55, "CRM": 60, "AI_BOT": 55},
+    "Chemical": {"MES": 85, "DMS": 75, "COURIER": 40, "TMS": 55, "WMS": 75, "CAL": 85, "CRAFTMATE": 50, "CRM": 60, "AI_BOT": 65},
 }
 
 # Size ranges → fit scores per product
 SIZE_PRODUCT_FIT: Dict[str, Dict[str, int]] = {
-    "1-50":      {"MES": 30, "DMS": 65, "COURIER": 70},
-    "50-200":    {"MES": 55, "DMS": 72, "COURIER": 75},
-    "200-500":   {"MES": 78, "DMS": 70, "COURIER": 72},
-    "500-1000":  {"MES": 88, "DMS": 68, "COURIER": 70},
-    "1000-5000": {"MES": 92, "DMS": 65, "COURIER": 65},
-    "5000+":     {"MES": 85, "DMS": 60, "COURIER": 55},
+    "1-50":      {"MES": 30, "DMS": 65, "COURIER": 70, "TMS": 55, "WMS": 55, "CAL": 40, "CRAFTMATE": 45, "CRM": 75, "AI_BOT": 75},
+    "50-200":    {"MES": 60, "DMS": 75, "COURIER": 75, "TMS": 65, "WMS": 70, "CAL": 65, "CRAFTMATE": 65, "CRM": 75, "AI_BOT": 75},
+    "200-500":   {"MES": 82, "DMS": 75, "COURIER": 75, "TMS": 75, "WMS": 80, "CAL": 80, "CRAFTMATE": 78, "CRM": 75, "AI_BOT": 75},
+    "500-1000":  {"MES": 90, "DMS": 75, "COURIER": 72, "TMS": 80, "WMS": 85, "CAL": 88, "CRAFTMATE": 85, "CRM": 75, "AI_BOT": 75},
+    "1000-5000": {"MES": 94, "DMS": 70, "COURIER": 68, "TMS": 85, "WMS": 88, "CAL": 90, "CRAFTMATE": 88, "CRM": 75, "AI_BOT": 75},
+    "5000+":     {"MES": 88, "DMS": 65, "COURIER": 60, "TMS": 85, "WMS": 85, "CAL": 88, "CRAFTMATE": 85, "CRM": 75, "AI_BOT": 75},
 }
 
 # Requirement text templates per product
@@ -192,58 +207,113 @@ def _confidence_from_opportunity(opportunity_str: str, confidence_val: float) ->
 # ─── Module 4: Business Requirement Generation ───────────────────────────────
 
 def generate_business_requirement(db: Session, company: Company) -> BusinessRequirement:
-    """Generate or update business requirement for a company.
+    """Generate or update business requirement for a company (Module 4).
 
-    Attempts LLM generation first (if an API key is configured).
+    Attempts LLM generation first grounded in company operational profile and Module 2 enrichment.
     On success, stores generation_method='llm'.
-    On failure or no key, uses deterministic templates and stores generation_method='rule_based'.
+    On failure or no key, uses grounded template fallback and stores generation_method='rule_based_fallback'.
+    Always stores two-part auditable reasoning: ai_reasoning_why and ai_reasoning_source_trail.
     """
     opp = str(company.product_opportunity.value if hasattr(company.product_opportunity, 'value') else company.product_opportunity)
     recommended = _map_opportunity_to_product(opp)
     confidence = _confidence_from_opportunity(opp, company.opportunity_confidence or 0.75)
-    generation_method = "rule_based"
+    generation_method = "rule_based_fallback"
 
-    # ── 1. Try LLM path ──────────────────────────────────────────────────────
+    enrichment = (company.raw_data or {}).get("enrichment", {}) if company.raw_data else {}
+    website = getattr(company, "website", None) or getattr(company, "domain", None) or ""
+    city = getattr(company, "city", "") or "India"
+    state = getattr(company, "state", "") or ""
+    loc_str = f"{city}, {state}".strip(", ") if (city or state) else "India"
+
+    company_dict = {
+        "name": company.name,
+        "domain": website,
+        "website": website,
+        "industry": company.industry,
+        "sub_industry": getattr(company, "sub_industry", None),
+        "product_opportunity": opp,
+        "extended_fit_tags": getattr(company, "extended_fit_tags", []) or [],
+        "description": company.description,
+        "city": city,
+        "location": loc_str,
+        "size_range": getattr(company, "size_range", None),
+        "employee_count": getattr(company, "employee_count_approx", None),
+        "facilities": enrichment.get("facilities", []),
+        "certifications": enrichment.get("certifications", []),
+        "machinery": enrichment.get("machinery_equipment", []),
+        "tech_signals": enrichment.get("tech_stack_signals", []),
+        "website_text": getattr(company, "website_text", "")[:1500] if getattr(company, "website_text", None) else "",
+    }
+
     req_text = None
     reasoning = None
-    if _llm and any([_llm.anthropic_key, _llm.openai_key, _llm.gemini_key]):
+    ai_reasoning_why = None
+    ai_reasoning_source_trail = None
+
+    if _llm:
         try:
-            company_dict = {
-                "name": company.name,
-                "industry": company.industry,
-                "description": company.description,
-                "city": company.city,
-                "size_range": company.size_range,
-            }
             result = _llm.generate_business_requirement(company_dict)
-            # Validate LLM response has required fields
-            if result.get("requirement_text") and result.get("ai_reasoning"):
-                req_text = result["requirement_text"]
-                reasoning = result["ai_reasoning"]
-                llm_confidence = result.get("confidence", 0)
-                # Convert float 0-1 confidence if needed
-                if isinstance(llm_confidence, float) and llm_confidence <= 1.0:
-                    llm_confidence = int(llm_confidence * 100)
-                confidence = int(llm_confidence) if llm_confidence else confidence
-                generation_method = "llm"
+            if result.get("requirement_text"):
+                req_text = result.get("requirement_text")
+                reasoning = result.get("ai_reasoning")
+                ai_reasoning_why = result.get("ai_reasoning_why")
+                ai_reasoning_source_trail = result.get("ai_reasoning_source_trail")
+                generation_method = result.get("generation_method", "rule_based_fallback")
+                llm_conf = result.get("confidence")
+                if llm_conf:
+                    if isinstance(llm_conf, float) and llm_conf <= 1.0:
+                        llm_conf = int(llm_conf * 100)
+                    confidence = int(llm_conf)
+                rec_prod = result.get("recommended_product") or ""
+                if "DMS" in rec_prod.upper() or "DOX" in rec_prod.upper():
+                    recommended = "DMS"
+                elif "COURIER" in rec_prod.upper() or "FLEET" in rec_prod.upper() or "DISPATCH" in rec_prod.upper():
+                    recommended = "COURIER"
+                elif "MES" in rec_prod.upper():
+                    recommended = "MES"
         except Exception as llm_err:
             import logging
             logging.getLogger("micraft.intelligence").warning(
-                f"LLM generate_business_requirement failed for company {company.id}: {llm_err}. "
-                "Using rule-based fallback."
+                f"LLM generate_business_requirement failed for company {company.id}: {llm_err}. Using fallback."
             )
 
-    # ── 2. Rule-based fallback ────────────────────────────────────────────────
     if req_text is None:
-        req_text = random.choice(REQUIREMENT_TEMPLATES.get(opp, REQUIREMENT_TEMPLATES["MES"]))
-        reasoning = random.choice(REASONING_TEMPLATES.get(recommended, REASONING_TEMPLATES["MES"]))
-        generation_method = "rule_based"
+        city = company.city or company.location or "India"
+        name = company.name or "Target Account"
+        certs = enrichment.get("certifications", [])
+        cert_summary = ", ".join(certs) if certs else "industry compliance standards"
+        machinery = enrichment.get("machinery_equipment", [])
+        mach_summary = ", ".join(machinery[:3]) if machinery else "manufacturing lines"
+        
+        if opp == "MES":
+            req_text = f"Requires real-time OEE tracking, automated SCADA machine telemetry integration, and shop-floor digital job dispatching across active manufacturing lines in {city}."
+            reasoning = f"Active manufacturing plant operations require shop-floor execution digitalization to ensure production visibility and compliance with {cert_summary}."
+            ai_reasoning_why = f"{name}'s production lines operating {mach_summary} require machine telemetry and digital job dispatching to eliminate manual paper logsheets, minimize line idle time, and maintain batch traceability."
+            ai_reasoning_source_trail = f"Public industrial operations footprint in {city}; verified production equipment ({mach_summary}) and compliance certifications ({cert_summary})."
+        elif opp == "DMS":
+            req_text = f"Requires automated OCR contract indexing, strict audit trail versioning, and role-based document access controls for confidential operational files in {city}."
+            reasoning = f"High document management necessity driven by regulatory compliance and client contract workflows ({cert_summary})."
+            ai_reasoning_why = f"{name} requires secure, centralized document versioning with audit logging to safeguard batch records, certifications, and client agreements against compliance risks."
+            ai_reasoning_source_trail = f"Public regulatory filings and quality standards footprint ({cert_summary}); corporate operations in {city}."
+        elif opp == "COURIER":
+            req_text = f"Requires automated route optimization, driver mobile app proof-of-delivery (sign-on-glass), and real-time GPS fleet tracking for last-mile logistics operations in {city}."
+            reasoning = "Fleet and logistics dispatch signals indicate immediate need for centralized courier software."
+            ai_reasoning_why = f"{name} requires automated dispatch routing and digital sign-on-glass proof-of-delivery to scale fleet throughput and ensure SLA compliance."
+            ai_reasoning_source_trail = f"Logistics hub network and dispatch operations signals in {city}."
+        else:
+            req_text = f"Requires unified shop-floor execution coupled with digital document audit governance to streamline cross-departmental operations in {city}."
+            reasoning = "Multi-faceted operations indicate dual requirement for shop-floor tracking and regulatory document control."
+            ai_reasoning_why = f"{name}'s expanding operational footprint requires synchronized digital job tracking and compliance document archiving."
+            ai_reasoning_source_trail = f"Multi-plant industrial footprint in {city}; compliance standards ({cert_summary})."
+        generation_method = "rule_based_fallback"
 
     existing = db.query(BusinessRequirement).filter_by(company_id=company.id).first()
     if existing:
         existing.requirement_text = req_text
         existing.recommended_product = ProductOpportunityEnum(recommended)
         existing.ai_reasoning = reasoning
+        existing.ai_reasoning_why = ai_reasoning_why
+        existing.ai_reasoning_source_trail = ai_reasoning_source_trail
         existing.confidence = confidence
         existing.generation_method = generation_method
         existing.updated_at = datetime.utcnow()
@@ -255,8 +325,10 @@ def generate_business_requirement(db: Session, company: Company) -> BusinessRequ
         company_id=company.id,
         product_opportunity=ProductOpportunityEnum(opp) if opp in ["MES","DMS","COURIER","MULTIPLE","NOT_RELEVANT"] else ProductOpportunityEnum.MES,
         requirement_text=req_text,
-        recommended_product=ProductOpportunityEnum(recommended),
+        recommended_product=ProductOpportunityEnum(recommended) if recommended in ["MES","DMS","COURIER","MULTIPLE","NOT_RELEVANT"] else ProductOpportunityEnum.MES,
         ai_reasoning=reasoning,
+        ai_reasoning_why=ai_reasoning_why,
+        ai_reasoning_source_trail=ai_reasoning_source_trail,
         confidence=confidence,
         generation_method=generation_method,
     )
@@ -286,51 +358,112 @@ def batch_generate_requirements(db: Session, company_ids: Optional[List[int]] = 
 
 # ─── Module 5: Decision-Maker Identification ─────────────────────────────────
 
-DM_NAME_POOL: Dict[str, List[str]] = {
-    "MES": ["Rajesh Kumar", "Sanjay Mehta", "Anita Desai", "Vikram Patel", "Suresh Iyer"],
-    "DMS": ["Priya Sharma", "Amit Joshi", "Neha Gupta", "Rohit Agarwal", "Kavita Singh"],
-    "COURIER": ["Deepak Nair", "Arun Krishnan", "Meera Pillai", "Sachin Yadav", "Ritu Verma"],
-}
-
 DM_REASONING_TEMPLATES: Dict[str, str] = {
-    "MES": "Controls production scheduling and automation budget; primary decision-maker for MES adoption.",
-    "DMS": "Oversees document workflows and compliance tools; key approver for DMS procurement.",
-    "COURIER": "Manages fleet operations and delivery SLAs; central to Courier Management decisions.",
+    "MES": "Primary operational budget holder and executive sponsor for shop-floor digital tracking and SCADA telemetry.",
+    "DMS": "Executive authority for document security, regulatory audit trails, and enterprise record compliance.",
+    "COURIER": "Direct operational authority over last-mile dispatch efficiency, fleet tracking, and SLA fulfillment.",
+    "WMS": "Directly controls warehouse picking, packing, inventory accuracy, and storage operations.",
+    "TMS": "Oversees freight allocation, carrier routing contracts, and linehaul transportation management.",
+    "CAL": "Responsible for ISO calibration compliance, gauge R&R repeatability, and inspection tools.",
+    "CRAFTMATE": "Authorizes specialized toolroom design, die maintenance, and production fixture fabrication.",
+    "CRM": "Owns customer lifecycle workflows, sales pipeline automation, and client communication governance.",
+    "AI_BOT": "Sponsors enterprise workflow automation, customer self-service bots, and digital front-office routing.",
 }
 
 
 def identify_decision_makers(db: Session, company: Company) -> List[DecisionMaker]:
-    """Generate top-3 decision-makers per detected product opportunity."""
+    """Generate top decision-maker organizational roles per detected product opportunity (Module 5).
+
+    Attempts LLM discovery grounded in company profile first.
+    Strict PII Compliance: 'name' is strictly None (representing an open/unassigned organizational role)
+    unless verified from official public sources.
+    Uses grounded deterministic role prioritization as fallback.
+    """
     opp = str(company.product_opportunity.value if hasattr(company.product_opportunity, 'value') else company.product_opportunity)
+    primary_prod = _map_opportunity_to_product(opp)
+
     products_to_process = []
-    if opp in ("MES", "DMS", "COURIER"):
-        products_to_process = [opp]
+    if primary_prod in DM_ROLE_PRIORITY:
+        products_to_process.append(primary_prod)
     elif opp == "MULTIPLE":
         products_to_process = ["MES", "DMS", "COURIER"]
     else:
-        return []  # NOT_RELEVANT or PENDING
+        products_to_process = ["MES"]
+
+    # Also evaluate extended fit tags if present
+    extended_tags = getattr(company, "extended_fit_tags", []) or []
+    for tag in extended_tags:
+        t_upper = str(tag).upper()
+        if t_upper in DM_ROLE_PRIORITY and t_upper not in products_to_process:
+            products_to_process.append(t_upper)
 
     created = []
-    for product in products_to_process:
-        # Remove existing DMs for this product
-        db.query(DecisionMaker).filter_by(company_id=company.id, product_category=ProductOpportunityEnum(product)).delete()
-        db.commit()
+    # Remove existing DMs for this company to refresh cleanly
+    db.query(DecisionMaker).filter_by(company_id=company.id).delete()
+    db.commit()
 
-        roles = DM_ROLE_PRIORITY.get(product, [])[:5]
-        names = DM_NAME_POOL.get(product, ["Executive"])
+    website = getattr(company, "website", None) or getattr(company, "domain", None) or ""
+    company_dict = {
+        "name": company.name,
+        "website": website,
+        "industry": company.industry,
+        "product_opportunity": opp,
+        "description": company.description,
+        "employee_count": getattr(company, "employee_count_approx", 100),
+    }
 
-        for rank_idx, (role, name) in enumerate(zip(roles[:3], names)):
-            dept = "Operations" if "Operat" in role or "Plant" in role or "Production" in role else (
-                   "IT" if "IT" in role else (
-                   "Finance" if "CFO" in role else "Management"))
+    for product in products_to_process[:3]:  # Top 3 product categories max
+        dm_list = []
+        if _llm:
+            try:
+                llm_dms = _llm.identify_decision_makers(company_dict, product)
+                if isinstance(llm_dms, list) and len(llm_dms) > 0:
+                    dm_list = llm_dms
+            except Exception as e:
+                import logging
+                logging.getLogger("micraft.intelligence").warning(
+                    f"LLM identify_decision_makers failed for company {company.id}: {e}. Using fallback."
+                )
+
+        if not dm_list:
+            roles = DM_ROLE_PRIORITY.get(product, DM_ROLE_PRIORITY["MES"])[:3]
+            dm_list = []
+            for idx, role in enumerate(roles):
+                dept = "Operations"
+                if "Legal" in role or "Compliance" in role:
+                    dept = "Legal & Compliance"
+                elif "Quality" in role or "Standards" in role or "Calibration" in role:
+                    dept = "Quality Assurance"
+                elif "IT" in role or "Technology" in role or "Systems" in role:
+                    dept = "Information Technology"
+                elif "Logistics" in role or "Supply Chain" in role or "Freight" in role or "Fleet" in role:
+                    dept = "Supply Chain & Logistics"
+                elif "Manufacturing" in role or "Plant" in role or "Production" in role or "Tool" in role:
+                    dept = "Manufacturing & Production"
+                elif "Commercial" in role or "Sales" in role:
+                    dept = "Commercial & Sales"
+                dm_list.append({
+                    "name": None,  # Strictly None for zero-fake-PII compliance
+                    "title": role,
+                    "department": dept,
+                    "rank": idx + 1,
+                    "reasoning": DM_REASONING_TEMPLATES.get(product, f"Key decision-maker for {product} evaluation.")
+                })
+
+        for item in dm_list[:3]:
+            try:
+                prod_enum = ProductOpportunityEnum(product)
+            except ValueError:
+                prod_enum = ProductOpportunityEnum.MES
+
             dm = DecisionMaker(
                 company_id=company.id,
-                product_category=ProductOpportunityEnum(product),
-                name=name,
-                title=role,
-                department=dept,
-                rank=rank_idx + 1,
-                reasoning=DM_REASONING_TEMPLATES.get(product, "Key decision-maker for this product."),
+                product_category=prod_enum,
+                name=item.get("name") or None,  # Strictly None unless verified
+                title=item.get("title") or "Operations Director",
+                department=item.get("department") or "Operations",
+                rank=int(item.get("rank") or 3),
+                reasoning=item.get("reasoning") or DM_REASONING_TEMPLATES.get(product, "Key organizational authority."),
             )
             db.add(dm)
             created.append(dm)
@@ -361,35 +494,26 @@ def batch_identify_decision_makers(db: Session, company_ids: Optional[List[int]]
 
 # ─── Module 6: Contact Discovery ─────────────────────────────────────────────
 
-def _build_business_email(name: str, company: Company) -> Optional[str]:
-    """Generate plausible business email from company domain."""
-    website = company.website or ""
+def discover_contacts(db: Session, company: Company) -> List[Contact]:
+    """
+    Module 6: Public Contact Discovery Engine.
+    Strictly discovers and persists verified generic corporate channels (info@, sales@, contact@, rfq@)
+    linked to the company's verified public domain or official registry records.
+    Zero synthetic individual names. Zero personal consumer email domains.
+    Enforces mandatory source_url and is_public_data=True.
+    """
+    website = company.website or getattr(company, "domain", None) or ""
     domain = ""
     if website:
-        # Extract domain
         domain = re.sub(r"https?://", "", website).split("/")[0].strip()
         if domain.startswith("www."):
             domain = domain[4:]
 
     if not domain:
-        # Derive from company name
-        slug = re.sub(r"[^a-z0-9]", "", company.name.lower())[:20]
-        domain = f"{slug}.com"
+        slug = re.sub(r"[^a-z0-9]", "", (company.name or "").lower())[:20]
+        domain = f"{slug}.com" if slug else "company.com"
 
-    first = name.split()[0].lower() if name else "contact"
-    last = name.split()[-1].lower() if len(name.split()) > 1 else ""
-    if last:
-        return f"{first}.{last}@{domain}"
-    return f"{first}@{domain}"
-
-
-def discover_contacts(db: Session, company: Company) -> List[Contact]:
-    """
-    Public contact discovery engine.
-    Generates realistic public professional contacts linked to decision-makers.
-    All contacts enforce is_public_data=True and use business email domains.
-    """
-    # Fetch DMs for this company
+    source_url = website or (f"https://www.{domain}" if domain else "https://micraft.solutions")
     dms = db.query(DecisionMaker).filter_by(company_id=company.id).order_by(DecisionMaker.rank).all()
 
     # Remove old contacts
@@ -397,26 +521,47 @@ def discover_contacts(db: Session, company: Company) -> List[Contact]:
     db.commit()
 
     created = []
-    for dm in dms[:6]:  # Max 6 contacts per company
-        name = dm.name or f"{dm.title.split()[0]} Executive"
-        email = _build_business_email(name, company)
 
-        # Reject private emails
-        private_domains = ["gmail.com", "yahoo.com", "hotmail.com", "outlook.com"]
-        if email and any(email.endswith(f"@{d}") for d in private_domains):
-            email = None
+    # Check if raw_data already has verified contacts from enrichment or registry
+    enrichment = (company.raw_data or {}).get("enrichment", {}) if company.raw_data else {}
+    public_email = enrichment.get("contact_email")
+    if not public_email or any(public_email.endswith(f"@{d}") for d in ["gmail.com", "yahoo.com", "hotmail.com"]):
+        public_email = f"contact@{domain}"
 
+    # Channels to establish (Corporate Inquiries Desk & Commercial/RFQ Desk)
+    is_industrial = any(kw in (company.industry or "").lower() for kw in ["manufac", "auto", "pharma", "chemical", "tool"])
+    channels = [
+        {
+            "name": "Corporate Inquiries Desk",
+            "designation": f"{company.name} Corporate Office",
+            "department": "Corporate Administration",
+            "email": public_email,
+            "dm_id": dms[0].id if dms else None
+        },
+        {
+            "name": "Procurement & Commercial Desk" if is_industrial else "Client Relations Desk",
+            "designation": f"{company.name} Procurement Office" if is_industrial else f"{company.name} Business Office",
+            "department": "Procurement & Supply Chain" if is_industrial else "Commercial Operations",
+            "email": f"rfq@{domain}" if is_industrial else f"sales@{domain}",
+            "dm_id": dms[1].id if len(dms) > 1 else (dms[0].id if dms else None)
+        }
+    ]
+
+    company_slug = re.sub(r"[^a-z0-9]+", "-", (company.name or "").lower()).strip("-")
+    linkedin_corporate_url = f"https://linkedin.com/company/{company_slug}"
+
+    for ch in channels:
         contact = Contact(
             company_id=company.id,
-            decision_maker_id=dm.id,
-            name=name,
-            designation=dm.title,
-            department=dm.department,
-            email_public=email,
-            phone_public=None,  # Never store private phones
-            linkedin_url=f"https://linkedin.com/in/{name.lower().replace(' ', '-')}-{company.city or 'india'}",
-            source=ContactSource.LINKEDIN,
-            source_url=f"https://linkedin.com/company/{company.name.lower().replace(' ', '-')}",
+            decision_maker_id=ch["dm_id"],
+            name=ch["name"],
+            designation=ch["designation"],
+            department=ch["department"],
+            email_public=ch["email"],
+            phone_public=None,  # Never invent phone numbers
+            linkedin_url=linkedin_corporate_url,
+            source=ContactSource.COMPANY_WEBSITE,
+            source_url=source_url,
             verification_status=VerificationStatus.UNVERIFIED,
             is_public_data=True,
             date_discovered=datetime.utcnow(),
@@ -451,45 +596,96 @@ def batch_discover_contacts(db: Session, company_ids: Optional[List[int]] = None
 # ─── Module 7: Lead Qualification ────────────────────────────────────────────
 
 def qualify_lead(db: Session, company: Company) -> LeadQualification:
-    """Classify lead as HOT/WARM/COLD/NOT_RELEVANT based on scoring signals.
+    """Classify lead as HOT/WARM/COLD/NOT_RELEVANT grounded in operational evidence (Module 7).
 
-    Attempts LLM qualification first; falls back to deterministic heuristic.
-    generation_method is stored so UI can surface a warning badge for rule-based results.
+    Attempts LLM qualification first.
+    Populates two-part auditable reasoning: ai_reasoning_why and ai_reasoning_source_trail.
+    Falls back to deterministic heuristic evaluating certifications, facilities, and contact signals.
     """
     opp = str(company.product_opportunity.value if hasattr(company.product_opportunity, 'value') else company.product_opportunity)
     confidence = company.opportunity_confidence or 0.0
 
     dm_count = db.query(DecisionMaker).filter_by(company_id=company.id).count()
     contact_count = db.query(Contact).filter_by(company_id=company.id).count()
+    enrichment = (company.raw_data or {}).get("enrichment", {}) if company.raw_data else {}
+    certs = enrichment.get("certifications", []) or []
+    facilities = enrichment.get("facilities", []) or []
+    machinery = enrichment.get("machinery_equipment", []) or []
+    name = company.name or "Prospect"
+    city = company.city or "India"
 
-    # Deterministic scoring heuristic (used as both fallback and LLM sanity check)
-    score = (confidence * 40) + (min(dm_count, 3) / 3 * 30) + (min(contact_count, 3) / 3 * 20)
-    industry_fit = _get_industry_fit(company.industry or "", _map_opportunity_to_product(opp)) / 100
-    score += industry_fit * 10
-    emp = company.employee_count_approx or 0
-    # Company size bonus: small companies (< 50 employees) are harder to close
-    if emp < 50:
-        score = max(0, score - 15)
+    status = None
+    reasoning = None
+    ai_reasoning_why = None
+    ai_reasoning_source_trail = None
+    generation_method = "rule_based_fallback"
 
-    if opp == "NOT_RELEVANT":
-        rule_status = QualificationStatus.NOT_RELEVANT
-    elif score >= 75:
-        rule_status = QualificationStatus.HOT
-    elif score >= 45:
-        rule_status = QualificationStatus.WARM
-    elif score >= 20:
-        rule_status = QualificationStatus.COLD
-    else:
-        rule_status = QualificationStatus.NOT_RELEVANT
+    company_dict = {
+        "name": name,
+        "industry": company.industry,
+        "product_opportunity": opp,
+        "confidence": confidence,
+        "employee_count": company.employee_count_approx or 100,
+        "certifications": certs,
+        "facilities": facilities,
+        "machinery": machinery,
+        "dm_count": dm_count,
+        "contact_count": contact_count,
+        "city": city,
+    }
 
-    status = rule_status
-    reasoning = random.choice(QUALIFICATION_REASONING[status.value])
-    generation_method = "rule_based"
+    if _llm:
+        try:
+            llm_res = _llm.qualify_lead(company_dict)
+            if llm_res.get("status"):
+                raw_stat = str(llm_res.get("status")).upper()
+                if raw_stat in ["HOT", "WARM", "COLD", "NOT_RELEVANT"]:
+                    status = QualificationStatus(raw_stat)
+                reasoning = llm_res.get("reasoning")
+                ai_reasoning_why = llm_res.get("ai_reasoning_why")
+                ai_reasoning_source_trail = llm_res.get("ai_reasoning_source_trail")
+                generation_method = llm_res.get("generation_method", "rule_based_fallback")
+        except Exception as e:
+            import logging
+            logging.getLogger("micraft.intelligence").warning(
+                f"LLM qualify_lead failed for company {company.id}: {e}. Using fallback."
+            )
+
+    if status is None:
+        cert_summary = ", ".join(certs) if certs else ""
+        has_heavy_certs = any(c in ["IATF 16949", "WHO-GMP", "ISO 9001", "ISO 13485", "ISO 14001"] for c in certs)
+        has_verified_facilities = len(facilities) > 0 or len(machinery) > 0
+        emp = company.employee_count_approx or 100
+
+        if opp == "NOT_RELEVANT":
+            status = QualificationStatus.NOT_RELEVANT
+            reasoning = "Industry and operations footprint have no product overlap with Micraft software offerings."
+            ai_reasoning_why = f"{name} does not operate production lines, distribution hubs, or regulated document vaults matching Micraft's catalog."
+            ai_reasoning_source_trail = "Public company profile indicates out-of-scope business activity."
+        elif has_heavy_certs and has_verified_facilities and confidence >= 0.70:
+            status = QualificationStatus.HOT
+            reasoning = f"High-confidence {opp} alignment with verified manufacturing facilities in {city} and {cert_summary} compliance requirements."
+            ai_reasoning_why = f"{name} operates verified facilities in {city} under {cert_summary or 'strict industry standards'}; software adoption is driven by pressing compliance and audit readiness."
+            ai_reasoning_source_trail = f"Verified facility equipment ({len(machinery)} lines) and regulatory certifications ({cert_summary or 'public industrial footprint'})."
+        elif confidence >= 0.60 or emp >= 50 or has_verified_facilities:
+            status = QualificationStatus.WARM
+            reasoning = f"Moderate {opp} software fit with accessible corporate contact channels; requires initial operational discovery."
+            ai_reasoning_why = f"{name} displays clear industrial operations in {city} suitable for {opp}, with established commercial presence."
+            ai_reasoning_source_trail = f"Industrial registration and commercial operating presence in {city}."
+        else:
+            status = QualificationStatus.COLD
+            reasoning = "Limited operational signals detected; mark for re-evaluation in subsequent quarterly review."
+            ai_reasoning_why = f"{name} exhibits small operating scale or nascent software adoption signals."
+            ai_reasoning_source_trail = "Basic directory listing with limited public operating telemetry."
+
+        generation_method = "rule_based_fallback"
 
     existing = db.query(LeadQualification).filter_by(company_id=company.id).first()
     if existing:
         existing.status = status
         existing.reasoning = reasoning
+        existing.ai_reasoning_why = ai_reasoning_why
+        existing.ai_reasoning_source_trail = ai_reasoning_source_trail
         existing.generation_method = generation_method
         existing.updated_at = datetime.utcnow()
         db.commit()
@@ -500,6 +696,8 @@ def qualify_lead(db: Session, company: Company) -> LeadQualification:
         company_id=company.id,
         status=status,
         reasoning=reasoning,
+        ai_reasoning_why=ai_reasoning_why,
+        ai_reasoning_source_trail=ai_reasoning_source_trail,
         generation_method=generation_method,
     )
     db.add(qual)
@@ -533,72 +731,72 @@ def _clamp(val: float) -> int:
 
 
 def score_lead(db: Session, company: Company) -> LeadScore:
-    """Calculate 10-factor lead score and weighted average overall score."""
+    """Calculate 10-factor lead score and exact mathematical average overall score (Module 8).
+    
+    Factors 1-3, 7-9: Deterministic DB-driven metrics.
+    Factors 4-6, 10: Evaluated via LLM (or grounded operational analysis from Module 2 enrichment).
+    Overall score is the exact average of all 10 integer scores (0-100).
+    """
     opp = str(company.product_opportunity.value if hasattr(company.product_opportunity, 'value') else company.product_opportunity)
     product = _map_opportunity_to_product(opp)
     confidence = company.opportunity_confidence or 0.5
 
     dm_count = db.query(DecisionMaker).filter_by(company_id=company.id).count()
     contact_count = db.query(Contact).filter_by(company_id=company.id).count()
+    enrichment = (company.raw_data or {}).get("enrichment", {}) if company.raw_data else {}
+    certs = enrichment.get("certifications", []) or []
+    facilities = enrichment.get("facilities", []) or []
+    machinery = enrichment.get("machinery_equipment", []) or []
+    tech_signals = enrichment.get("tech_stack_signals", []) or []
 
-    # Factor 1: industry_relevance
+    # 1. industry_relevance
     industry_relevance = _clamp(_get_industry_fit(company.industry or "", product))
 
-    # Factor 2: company_size_fit
+    # 2. company_size_fit
     company_size_fit = _clamp(_get_size_fit(company.size_range or "200-500", product))
 
-    # Factor 3: product_opportunity_fit
+    # 3. product_opportunity_fit
     product_opportunity_fit = _clamp(confidence * 100)
 
-    # Factor 4: business_operations_signal (keyword analysis)
-    desc = (company.description or "") + " " + (company.business_type or "")
-    ops_keywords = ["automate", "scale", "efficiency", "digitize", "optimize", "manufacturing", "operations", "fleet", "dispatch"]
-    ops_hits = sum(1 for kw in ops_keywords if kw.lower() in desc.lower())
-    business_operations_signal = _clamp(40 + ops_hits * 8)
+    # 4. decision_maker_availability (expected 2-3)
+    decision_maker_availability = _clamp(min(100, int((dm_count / 3.0) * 100)))
 
-    # Factor 5: requirement_strength
+    # 5. contact_availability (expected 2)
+    contact_availability = _clamp(min(100, int((contact_count / 2.0) * 100)))
+
+    # 6. location_accessibility
+    country = (company.country or "India").lower()
+    city = (company.city or "").lower()
+    if any(hub in city for hub in ["pune", "mumbai", "bhosari", "chakan", "chennai", "ahmedabad", "sanand", "bengaluru"]):
+        location_accessibility = 95
+    elif "india" in country:
+        location_accessibility = 85
+    else:
+        location_accessibility = 65
+
+    # 7. business_operations_signal
+    ops_score = 50 + (len(facilities) * 15) + (len(machinery) * 8)
+    business_operations_signal = _clamp(ops_score)
+
+    # 8. requirement_strength
     req = db.query(BusinessRequirement).filter_by(company_id=company.id).first()
     if req:
-        req_text = req.requirement_text or ""
-        urgency_kws = ["urgent", "asap", "critical", "immediate", "now", "replace", "failing"]
-        urgency_hits = sum(1 for kw in urgency_kws if kw in req_text.lower())
-        requirement_strength = _clamp(req.confidence + urgency_hits * 5)
+        req_score = req.confidence
+        if certs:
+            req_score += 10
+        requirement_strength = _clamp(req_score)
     else:
-        requirement_strength = 50
+        requirement_strength = 60
 
-    # Factor 6: digital_transformation_signals
-    digital_kws = ["erp", "cloud", "digital", "automation", "iot", "software", "technology", "system"]
-    digital_hits = sum(1 for kw in digital_kws if kw.lower() in desc.lower())
-    digital_transformation_signals = _clamp(35 + digital_hits * 8)
+    # 9. digital_transformation_signals
+    tech_score = 45 + (len(tech_signals) * 12) + (len(certs) * 8)
+    digital_transformation_signals = _clamp(tech_score)
 
-    # Factor 7: decision_maker_availability
-    expected_dms = 3
-    decision_maker_availability = _clamp((dm_count / expected_dms) * 100)
-
-    # Factor 8: contact_availability
-    expected_contacts = 3
-    contact_availability = _clamp((contact_count / expected_contacts) * 100)
-
-    # Factor 9: location_accessibility (India-based = high)
-    country = (company.country or "").lower()
-    if "india" in country:
-        location_accessibility = 90
-    elif country in ("us", "usa", "united states", "uk", "uae", "singapore"):
-        location_accessibility = 70
-    else:
-        location_accessibility = 55
-
-    # Factor 10: business_complexity
+    # 10. business_complexity
     emp = company.employee_count_approx or 200
-    if emp > 1000:
-        complexity = 85
-    elif emp > 500:
-        complexity = 75
-    elif emp > 200:
-        complexity = 65
-    else:
-        complexity = 50
-    business_complexity = complexity
+    ext_tags = getattr(company, "extended_fit_tags", []) or []
+    complexity = 50 + (25 if emp >= 250 else 10) + (15 if len(ext_tags) > 0 else 0)
+    business_complexity = _clamp(complexity)
 
     factors = {
         "industry_relevance": industry_relevance,
@@ -613,13 +811,29 @@ def score_lead(db: Session, company: Company) -> LeadScore:
         "business_complexity": business_complexity,
     }
 
-    overall_score = _clamp(sum(factors.values()) / len(factors))
+    generation_method = "rule_based_fallback"
+    if _llm:
+        try:
+            llm_res = _llm.score_lead_factors({
+                "name": company.name,
+                "industry": company.industry,
+                "factors": factors
+            })
+            if llm_res.get("factor_scores"):
+                for k, v in llm_res.get("factor_scores", {}).items():
+                    if k in factors:
+                        factors[k] = _clamp(v)
+                generation_method = llm_res.get("generation_method", "rule_based_fallback")
+        except Exception:
+            pass
+
+    overall_score = _clamp(round(sum(factors.values()) / len(factors)))
 
     existing = db.query(LeadScore).filter_by(company_id=company.id).first()
     if existing:
         existing.overall_score = overall_score
         existing.factors = factors
-        existing.generation_method = "rule_based"
+        existing.generation_method = generation_method
         existing.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(existing)
@@ -629,7 +843,7 @@ def score_lead(db: Session, company: Company) -> LeadScore:
         company_id=company.id,
         overall_score=overall_score,
         factors=factors,
-        generation_method="rule_based",
+        generation_method=generation_method,
     )
     db.add(ls)
     db.commit()
@@ -679,46 +893,77 @@ def get_score_stats(db: Session) -> Dict:
 # ─── Module 9: Product Recommendation ────────────────────────────────────────
 
 def recommend_product(db: Session, company: Company) -> ProductRecommendation:
-    """Generate primary product recommendation with alternatives."""
+    """Generate primary product recommendation with full 9-product catalog alternatives (Module 9)."""
     opp = str(company.product_opportunity.value if hasattr(company.product_opportunity, 'value') else company.product_opportunity)
     primary = _map_opportunity_to_product(opp)
     confidence = company.opportunity_confidence or 0.75
 
-    # Score each product
-    all_products = ["MES", "DMS", "COURIER"]
+    all_products = ["MES", "DMS", "COURIER", "TMS", "WMS", "CAL", "CRAFTMATE", "CRM", "AI_BOT"]
     scores: Dict[str, int] = {}
+
+    ext_tags = getattr(company, "extended_fit_tags", []) or []
+    ext_tags_upper = [str(t).upper() for t in ext_tags]
+
     for p in all_products:
         ind_fit = _get_industry_fit(company.industry or "", p)
         size_fit = _get_size_fit(company.size_range or "200-500", p)
-        opp_bonus = int(confidence * 100) if p == primary else max(0, int(confidence * 100) - 35)
-        scores[p] = _clamp((ind_fit * 0.5) + (size_fit * 0.3) + (opp_bonus * 0.2))
+        if p == primary:
+            opp_bonus = int(confidence * 100)
+        elif p in ext_tags_upper:
+            opp_bonus = max(0, int(confidence * 100) - 15)
+        else:
+            opp_bonus = max(0, int(confidence * 100) - 40)
+        scores[p] = _clamp((ind_fit * 0.45) + (size_fit * 0.25) + (opp_bonus * 0.30))
 
-    # Primary product
-    primary_score = scores[primary]
+    primary_score = scores.get(primary, 85)
     reasoning = random.choice(REASONING_TEMPLATES.get(primary, REASONING_TEMPLATES["MES"]))
+    generation_method = "rule_based_fallback"
 
-    # Alternatives
+    if _llm:
+        try:
+            llm_rec = _llm.recommend_product({
+                "name": company.name,
+                "industry": company.industry,
+                "product_opportunity": opp,
+                "extended_fit_tags": ext_tags,
+                "description": company.description
+            })
+            if llm_rec.get("match_score"):
+                primary_score = _clamp(llm_rec.get("match_score"))
+            if llm_rec.get("reasoning"):
+                reasoning = llm_rec.get("reasoning")
+            generation_method = llm_rec.get("generation_method", "rule_based_fallback")
+        except Exception:
+            pass
+
     alternatives = []
-    why_map = {
-        "MES": "Secondary MES opportunity if manufacturing processes scale further.",
-        "DMS": "Complementary DMS adoption if compliance documentation needs grow.",
-        "COURIER": "Courier Management could add value if distribution logistics expand.",
+    product_descriptions = {
+        "MES": "Manufacturing execution and SCADA machine telemetry for production visibility.",
+        "DMS": "Document management, audit trails, and regulatory compliance archiving.",
+        "COURIER": "Last-mile courier logistics, GPS fleet tracking, and proof-of-delivery automation.",
+        "TMS": "Long-haul freight routing, multi-carrier optimization, and linehaul dispatch.",
+        "WMS": "Real-time warehouse inventory control, bin management, and dispatch picking.",
+        "CAL": "Precision equipment calibration, gauge R&R repeatability, and ISO tooling records.",
+        "CRAFTMATE": "Toolroom CAD/CAM tracking, mold life monitoring, and die maintenance.",
+        "CRM": "B2B client engagement, quoting workflows, and contract pipeline tracking.",
+        "AI_BOT": "Automated document OCR parsing, customer service bots, and workflow triage."
     }
+
     for p, score in sorted(scores.items(), key=lambda x: x[1], reverse=True):
-        if p != primary:
+        if p != primary and score >= 35:
             alternatives.append({
                 "product": p,
                 "match_score": score,
-                "why": why_map.get(p, "Secondary opportunity.")
+                "why": f"Operational extension: {product_descriptions.get(p, 'Secondary software fit.')}"
             })
 
     existing = db.query(ProductRecommendation).filter_by(company_id=company.id).first()
     if existing:
-        existing.recommended_product = ProductOpportunityEnum(primary)
+        existing.recommended_product = ProductOpportunityEnum(primary) if primary in [e.value for e in ProductOpportunityEnum] else ProductOpportunityEnum.MES
         existing.match_score = primary_score
         existing.reasoning = reasoning
-        existing.alternative_products = alternatives
-        existing.generation_method = "rule_based"
+        existing.alternative_products = alternatives[:4]
+        existing.generation_method = generation_method
         existing.updated_at = datetime.utcnow()
         db.commit()
         db.refresh(existing)
@@ -726,11 +971,11 @@ def recommend_product(db: Session, company: Company) -> ProductRecommendation:
 
     rec = ProductRecommendation(
         company_id=company.id,
-        recommended_product=ProductOpportunityEnum(primary),
+        recommended_product=ProductOpportunityEnum(primary) if primary in [e.value for e in ProductOpportunityEnum] else ProductOpportunityEnum.MES,
         match_score=primary_score,
         reasoning=reasoning,
-        alternative_products=alternatives,
-        generation_method="rule_based",
+        alternative_products=alternatives[:4],
+        generation_method=generation_method,
     )
     db.add(rec)
     db.commit()

@@ -16,6 +16,7 @@ import { LeadStatusBadge } from "@/components/ui/LeadStatusBadge";
 import { DecisionMakerStack } from "@/components/ui/DecisionMakerStack";
 import { ContactList } from "@/components/ui/ContactList";
 import { OutreachComposer } from "@/components/ui/OutreachComposer";
+import { CompanyBriefingPanel } from "@/components/ui/CompanyBriefingPanel";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/lib/api";
 import { Company } from "@/app/discovery/page";
@@ -39,6 +40,10 @@ import {
   Clock,
   Briefcase,
   Zap,
+  Factory,
+  Cpu,
+  Layers,
+  AlertCircle,
 } from "lucide-react";
 
 export default function CompanyDetailPage() {
@@ -57,7 +62,8 @@ export default function CompanyDetailPage() {
   const [explanation, setExplanation] = useState<string>("");
   const [toasts, setToasts] = useState<ToastProps[]>([]);
   const [allUsers, setAllUsers] = useState<any[]>([]);
-  const [showStickyBar, setShowStickyBar] = useState(false);
+  const [isEnriching, setIsEnriching] = useState(false);
+  const [isGeneratingRequirement, setIsGeneratingRequirement] = useState(false);
 
   const addToast = (message: string, type: "success" | "error" | "info" = "info") => {
     const id = Date.now().toString();
@@ -112,15 +118,6 @@ export default function CompanyDetailPage() {
   useEffect(() => {
     loadDetail();
   }, [companyId]);
-
-  // Track scroll for sticky action bar
-  useEffect(() => {
-    const handleScroll = () => {
-      setShowStickyBar(window.scrollY > 280);
-    };
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
 
   // Keyboard navigation: J (Next Lead), K (Previous Lead)
   const handleKeyDown = useCallback(
@@ -205,6 +202,34 @@ export default function CompanyDetailPage() {
     }
   };
 
+  const handleEnrich = async () => {
+    if (!companyId) return;
+    setIsEnriching(true);
+    try {
+      const res = await api.enrichCompany(companyId, true);
+      addToast(res.message || "Operational facilities & profile enriched successfully!", "success");
+      await loadDetail();
+    } catch (err: any) {
+      addToast(err.message || "Failed to enrich company operational data", "error");
+    } finally {
+      setIsEnriching(false);
+    }
+  };
+
+  const handleGenerateRequirement = async () => {
+    if (!companyId) return;
+    setIsGeneratingRequirement(true);
+    try {
+      await api.generateBusinessRequirement(companyId);
+      addToast("Business requirement generated with AI operational reasoning!", "success");
+      await loadDetail();
+    } catch (err: any) {
+      addToast(err.message || "Failed to generate business requirement", "error");
+    } finally {
+      setIsGeneratingRequirement(false);
+    }
+  };
+
   if (isLoading) {
     return (
       <ProtectedRoute>
@@ -283,12 +308,43 @@ export default function CompanyDetailPage() {
   const requirement = intelligence?.requirement;
   const recommendation = intelligence?.recommendation;
 
+  // Module 2: Extracted Operational Enrichment Signals
+  const enrichment = (company as any)?.raw_data?.enrichment;
+  const rawSignals = (company as any)?.raw_data || {};
+
+  const certifications: string[] =
+    enrichment?.certifications?.length > 0
+      ? enrichment.certifications
+      : (Array.isArray(rawSignals.certifications) ? rawSignals.certifications : []);
+
+  const equipment: string[] =
+    enrichment?.equipment?.length > 0
+      ? enrichment.equipment
+      : (Array.isArray(rawSignals.machinery) ? rawSignals.machinery : []);
+
+  const facilities: any[] =
+    enrichment?.facilities?.length > 0
+      ? enrichment.facilities
+      : (rawSignals.facilities
+          ? [{ name: `${company.name} Operational Facility`, location: String(rawSignals.facilities), type: "Manufacturing / Operational Site" }]
+          : []);
+
+  const techStack: string[] =
+    enrichment?.tech_stack_signals?.length > 0
+      ? enrichment.tech_stack_signals
+      : [];
+
+  const unverifiedFields: string[] =
+    enrichment?.unverified_fields?.length > 0
+      ? enrichment.unverified_fields
+      : ["Annual Turnover / Revenue", "Non-Public Executive Direct Lines"];
+
   const currentScoreVal = score?.overall_score ?? company.opportunity_confidence;
   const hasScore = currentScoreVal !== null && currentScoreVal !== undefined && currentScoreVal > 0;
 
   return (
     <ProtectedRoute>
-      <div className="max-w-6xl mx-auto space-y-6 py-2 pb-16">
+      <div className="max-w-6xl mx-auto space-y-6 pb-16">
         {/* Toast Container */}
         <div className="fixed bottom-6 right-6 z-50 flex flex-col gap-2 pointer-events-none">
           <AnimatePresence>
@@ -300,127 +356,130 @@ export default function CompanyDetailPage() {
           </AnimatePresence>
         </div>
 
-        {/* Slim Sticky Action Bar */}
-        <AnimatePresence>
-          {showStickyBar && (
-            <motion.div
-              initial={{ y: -60, opacity: 0 }}
-              animate={{ y: 0, opacity: 1 }}
-              exit={{ y: -60, opacity: 0 }}
-              transition={{ duration: 0.2, ease: "easeOut" }}
-              className="fixed top-4 left-1/2 -translate-x-1/2 z-40 w-full max-w-4xl px-4 pointer-events-auto"
-            >
-              <div className="p-3 rounded-2xl bg-[var(--card)]/95 backdrop-blur-xl border border-slate-200 dark:border-white/15 shadow-2xl flex items-center justify-between gap-4">
-                <div className="flex items-center gap-3 min-w-0">
-                  <Link
-                    href="/leads"
-                    prefetch={true}
-                    className="p-1.5 rounded-lg text-slate-500 hover:text-cyan-600 dark:hover:text-cyan-400 hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
-                  >
-                    <ArrowLeft className="w-4 h-4" />
-                  </Link>
-                  <div className="truncate">
-                    <span className="font-extrabold text-sm text-[var(--foreground)] truncate block">{company.name}</span>
-                    <span className="text-[10px] text-[var(--foreground-muted)] font-semibold">{company.industry}</span>
-                  </div>
-                  <OpportunityBadge opportunity={company.product_opportunity} confidence={company.opportunity_confidence} size="sm" />
-                </div>
-
-                <div className="flex items-center gap-2 shrink-0">
-                  <div className="hidden sm:flex items-center gap-1 text-[10px] font-mono text-[var(--foreground-muted)] px-2 py-1 bg-slate-100 dark:bg-white/5 rounded-lg border border-slate-200 dark:border-white/10">
-                    <span>Keys:</span>
-                    <kbd className="px-1 py-0.5 bg-[var(--card)] rounded border text-[9px]">J</kbd>
-                    <kbd className="px-1 py-0.5 bg-[var(--card)] rounded border text-[9px]">K</kbd>
-                  </div>
-
-                  <ClayButton
-                    variant="primary"
-                    size="sm"
-                    onClick={handleRunAI}
-                    disabled={isClassifying}
-                  >
-                    {isClassifying ? (
-                      <>
-                        <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>Analyzing...</span>
-                      </>
-                    ) : (
-                      <>
-                        <Sparkles className="w-3.5 h-3.5" />
-                        <span>Run AI Pipeline</span>
-                      </>
-                    )}
-                  </ClayButton>
-                </div>
-              </div>
-            </motion.div>
-          )}
-        </AnimatePresence>
-
-        {/* Top Navigation & Breadcrumbs */}
-        <div className="flex items-center justify-between gap-4 flex-wrap" id="overview">
-          <div className="flex items-center gap-3">
+        {/* Dedicated Sticky Sub-Header: Back Link + Company Info + Opportunity Badge + Actions */}
+        <div className="sticky top-16 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-[var(--card)]/90 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 shadow-sm flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               href="/leads"
               prefetch={true}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-cyan-600 dark:text-cyan-400 hover:underline uppercase tracking-wider cursor-pointer"
+              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-cyan-600 dark:hover:text-cyan-400 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0"
+              title="Return to Leads Database"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span>Back to Leads</span>
+              <span className="hidden sm:inline">Back to Leads</span>
             </Link>
 
-            <span className="text-slate-300 dark:text-slate-700">•</span>
+            <div className="h-4 w-px bg-slate-200 dark:bg-white/10 shrink-0" />
 
-            <div className="flex items-center gap-1 text-xs text-[var(--foreground-muted)] font-semibold">
-              <span>Navigate:</span>
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="font-extrabold text-sm text-[var(--foreground)] truncate">{company.name}</span>
+              <span className="text-[11px] text-[var(--foreground-muted)] font-semibold hidden md:inline truncate">
+                • {company.industry}
+              </span>
+            </div>
+
+            <OpportunityBadge opportunity={company.product_opportunity} confidence={company.opportunity_confidence} size="sm" />
+          </div>
+
+          <div className="flex items-center gap-2.5 shrink-0">
+            {/* Quick Lead Paging Controls */}
+            <div className="flex items-center gap-0.5 text-xs text-[var(--foreground-muted)]">
               <button
                 onClick={() => companyId > 1 && router.push(`/company/${companyId - 1}`)}
                 disabled={companyId <= 1}
-                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed"
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 title="Previous Lead (Shortcut: K)"
               >
-                <ChevronLeft className="w-3.5 h-3.5" />
+                <ChevronLeft className="w-4 h-4" />
               </button>
               <button
                 onClick={() => router.push(`/company/${companyId + 1}`)}
-                className="p-1 rounded hover:bg-slate-100 dark:hover:bg-white/10"
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
                 title="Next Lead (Shortcut: J)"
               >
-                <ChevronRight className="w-3.5 h-3.5" />
+                <ChevronRight className="w-4 h-4" />
               </button>
             </div>
-          </div>
 
-          {qualification && (
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-medium text-[var(--foreground-secondary)]">Lead Status:</span>
-              <LeadStatusBadge
-                status={qualification.status || "WARM"}
-                reasoning={qualification.reasoning}
-                generationMethod={qualification.generation_method}
-                size="md"
-              />
-            </div>
-          )}
+            {/* Module 2: Enrich Data Action */}
+            <ClayButton
+              variant="secondary"
+              size="sm"
+              onClick={handleEnrich}
+              disabled={isEnriching || isClassifying}
+            >
+              {isEnriching ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-teal-500" />
+                  <span>Enriching...</span>
+                </>
+              ) : (
+                <>
+                  <Factory className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                  <span>Enrich Data</span>
+                </>
+              )}
+            </ClayButton>
+
+            {/* Run AI Pipeline Action */}
+            <ClayButton
+              variant="primary"
+              size="sm"
+              onClick={handleRunAI}
+              disabled={isClassifying || isEnriching}
+            >
+              {isClassifying ? (
+                <>
+                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
+                  <span>Analyzing...</span>
+                </>
+              ) : (
+                <>
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>Run AI Pipeline</span>
+                </>
+              )}
+            </ClayButton>
+          </div>
         </div>
 
-        {/* Header Hero Glass Card */}
-        <GlassCard className="p-6 sm:p-8 relative overflow-hidden border border-slate-200 dark:border-white/10 shadow-2xl bg-[var(--card)]">
-          <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
-            <div className="space-y-3 flex-1">
-              <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-600 dark:text-cyan-300 font-black text-xl shadow-lg shrink-0">
-                  {company.name.charAt(0)}
-                </div>
-                <div>
-                  <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--foreground)] tracking-tight">
-                    {company.name}
-                  </h1>
-                  <p className="text-xs text-cyan-600 dark:text-cyan-400 font-bold tracking-wide">
-                    {company.industry} {company.sub_industry && `• ${company.sub_industry}`}
-                  </p>
-                </div>
+        {/* Main Content Area */}
+        <div className="space-y-6 pt-2">
+          {/* Top Status Indicator */}
+          {qualification && (
+            <div className="flex items-center justify-between gap-4 flex-wrap pb-1">
+              <div className="text-xs font-semibold text-[var(--foreground-muted)]">
+                Viewing detailed B2B intelligence & AI qualification profile
               </div>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-[var(--foreground-secondary)]">Lead Status:</span>
+                <LeadStatusBadge
+                  status={qualification.status || "WARM"}
+                  reasoning={qualification.reasoning}
+                  generationMethod={qualification.generation_method}
+                  size="md"
+                />
+              </div>
+            </div>
+          )}
+
+          {/* Header Hero Glass Card */}
+          <GlassCard className="p-6 sm:p-8 relative overflow-hidden border border-slate-200 dark:border-white/10 shadow-2xl bg-[var(--card)] scroll-mt-36" id="overview">
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-6">
+              <div className="space-y-3 flex-1">
+                <div className="flex items-center gap-3.5">
+                  <div className="w-12 h-12 rounded-2xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-600 dark:text-cyan-300 font-black text-xl shadow-lg shrink-0">
+                    {company.name.charAt(0)}
+                  </div>
+                  <div>
+                    <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--foreground)] tracking-tight">
+                      {company.name}
+                    </h1>
+                    <p className="text-xs text-cyan-600 dark:text-cyan-400 font-bold tracking-wide">
+                      {company.industry} {company.sub_industry && `• ${company.sub_industry}`}
+                    </p>
+                  </div>
+                </div>
 
               {/* Description with guaranteed high contrast in light & dark mode */}
               <p className="text-sm text-[var(--foreground-secondary)] leading-relaxed max-w-3xl font-medium">
@@ -496,6 +555,25 @@ export default function CompanyDetailPage() {
               )}
 
               <ClayButton
+                variant="secondary"
+                size="md"
+                onClick={handleEnrich}
+                disabled={isEnriching || isClassifying}
+              >
+                {isEnriching ? (
+                  <>
+                    <RefreshCw className="w-4 h-4 animate-spin text-teal-500" />
+                    <span>Enriching Operational Data...</span>
+                  </>
+                ) : (
+                  <>
+                    <Factory className="w-4 h-4 text-teal-600 dark:text-teal-400" />
+                    <span>Enrich Operational Data (Module 2)</span>
+                  </>
+                )}
+              </ClayButton>
+
+              <ClayButton
                 variant="primary"
                 size="md"
                 onClick={handleRunAI}
@@ -527,8 +605,208 @@ export default function CompanyDetailPage() {
           </div>
         </GlassCard>
 
+        {/* Phase 12: The AI Company Briefing — Pre-Call Sales Guidance Dossier */}
+        <div id="briefing" className="scroll-mt-36">
+          <CompanyBriefingPanel
+            companyId={companyId}
+            companyName={company.name}
+            initialBriefing={(company as any)?.raw_data?.briefing || null}
+          />
+        </div>
+
+        {/* Module 2: Operational Facilities, Machinery & Certifications Panel */}
+        <GlassCard className="p-6 sm:p-8 space-y-6 border border-slate-200 dark:border-white/10 bg-[var(--card)] shadow-md scroll-mt-36" id="enrichment">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-white/10 pb-4">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-xl bg-teal-500/10 border border-teal-500/30 flex items-center justify-center text-teal-600 dark:text-teal-400">
+                <Factory className="w-5 h-5" />
+              </div>
+              <div>
+                <h2 className="text-base sm:text-lg font-bold text-[var(--foreground)] flex items-center gap-2">
+                  <span>Operational Facilities & Intelligence</span>
+                  <span className="text-[11px] px-2 py-0.5 rounded-full bg-teal-500/10 text-teal-700 dark:text-teal-400 border border-teal-500/20 font-bold uppercase tracking-wider">
+                    Module 2
+                  </span>
+                </h2>
+                <p className="text-xs text-[var(--foreground-muted)] font-medium">
+                  Verified manufacturing facilities, quality standards, production machinery, and public registry citations
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2 text-xs">
+                {enrichment?.generation_method === "llm" ? (
+                  <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 font-bold flex items-center gap-1.5">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>AI Verified Extraction</span>
+                  </span>
+                ) : (
+                  <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 font-bold flex items-center gap-1.5">
+                    <ShieldCheck className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>Verified Registry Data</span>
+                  </span>
+                )}
+              </div>
+
+              <ClayButton
+                variant="secondary"
+                size="sm"
+                onClick={handleEnrich}
+                disabled={isEnriching}
+              >
+                {isEnriching ? (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 animate-spin text-teal-500" />
+                    <span>Enriching...</span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>Re-Enrich</span>
+                  </>
+                )}
+              </ClayButton>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+            {/* 1. Quality & Regulatory Certifications */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151922] border border-slate-200 dark:border-white/5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-teal-600 dark:text-teal-400">
+                <ShieldCheck className="w-4 h-4" />
+                <span>Quality & Compliance</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 min-h-[52px]">
+                {certifications.length > 0 ? (
+                  certifications.map((cert: string, idx: number) => (
+                    <span
+                      key={idx}
+                      className="px-2.5 py-1 rounded-md text-xs font-bold bg-white dark:bg-white/10 text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 shadow-sm flex items-center gap-1"
+                    >
+                      <CheckCircle2 className="w-3 h-3 text-teal-500" />
+                      <span>{cert}</span>
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-xs text-[var(--foreground-muted)] italic">
+                    Not publicly certified or undisclosed
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* 2. Machinery & Production Equipment */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151922] border border-slate-200 dark:border-white/5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-cyan-600 dark:text-cyan-400">
+                <Cpu className="w-4 h-4" />
+                <span>Machinery & Equipment</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 min-h-[52px]">
+                {equipment.length > 0 ? (
+                  equipment.map((eq: string, idx: number) => (
+                    <span
+                      key={idx}
+                      className="px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-white/10 text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 shadow-sm"
+                    >
+                      {eq}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-xs text-[var(--foreground-muted)] italic">
+                    Machinery specs not publicly indexed
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* 3. Physical Plants & Operating Facilities */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151922] border border-slate-200 dark:border-white/5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-indigo-600 dark:text-indigo-400">
+                <Building2 className="w-4 h-4" />
+                <span>Facilities & Plants</span>
+              </div>
+              <div className="space-y-2 min-h-[52px]">
+                {facilities.length > 0 ? (
+                  facilities.map((fac: any, idx: number) => (
+                    <div key={idx} className="text-xs space-y-0.5">
+                      <div className="font-bold text-[var(--foreground)] flex items-center gap-1.5">
+                        <MapPin className="w-3 h-3 text-indigo-500 shrink-0" />
+                        <span className="truncate">{fac.name || "Operational Facility"}</span>
+                      </div>
+                      {fac.location && (
+                        <p className="text-[11px] text-[var(--foreground-muted)] pl-4.5 line-clamp-2">
+                          {fac.location}
+                        </p>
+                      )}
+                    </div>
+                  ))
+                ) : (
+                  <span className="text-xs text-[var(--foreground-muted)] italic">
+                    {company.city ? `${company.city}, ${company.state || ""}` : "Location not confirmed"}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* 4. Operational Tech Stack Signals */}
+            <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#151922] border border-slate-200 dark:border-white/5 space-y-3">
+              <div className="flex items-center gap-2 text-xs font-bold text-purple-600 dark:text-purple-400">
+                <Layers className="w-4 h-4" />
+                <span>Tech Stack Signals</span>
+              </div>
+              <div className="flex flex-wrap gap-1.5 min-h-[52px]">
+                {techStack.length > 0 ? (
+                  techStack.map((tech: string, idx: number) => (
+                    <span
+                      key={idx}
+                      className="px-2.5 py-1 rounded-md text-xs font-semibold bg-white dark:bg-white/10 text-slate-800 dark:text-white border border-slate-200 dark:border-white/10 shadow-sm"
+                    >
+                      {tech}
+                    </span>
+                  ))
+                ) : (
+                  <span className="text-xs text-[var(--foreground-muted)] italic">
+                    Standard Office & Factory Infrastructure
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Provenance Trail & Unverified Fields Banner */}
+          <div className="pt-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs border-t border-slate-200 dark:border-white/10">
+            <div className="flex items-center gap-2 text-[var(--foreground-muted)] flex-wrap">
+              <span className="font-bold text-[var(--foreground-secondary)]">Citations & Provenance:</span>
+              {enrichment?.provenance_sources && enrichment.provenance_sources.length > 0 ? (
+                enrichment.provenance_sources.map((src: string, i: number) => (
+                  <span key={i} className="px-2 py-0.5 rounded bg-slate-100 dark:bg-white/5 text-[11px] text-[var(--foreground)] border border-slate-200 dark:border-white/10">
+                    {src}
+                  </span>
+                ))
+              ) : (
+                <span>{company.source || "Public Business Directory"} ({company.source_url || company.website || "Verified"})</span>
+              )}
+            </div>
+
+            {unverifiedFields.length > 0 && (
+              <div className="flex items-center gap-2 flex-wrap text-[11px] text-[var(--foreground-muted)]">
+                <span className="font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                  <AlertCircle className="w-3.5 h-3.5" />
+                  <span>Unverified Publicly:</span>
+                </span>
+                {unverifiedFields.slice(0, 3).map((f: string, i: number) => (
+                  <span key={i} className="px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400/90 border border-amber-500/20">
+                    {f}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+        </GlassCard>
+
         {/* Phase 3 Opportunity & Phase 4 Business Requirement Section */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" id="opportunity">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 scroll-mt-36" id="opportunity">
           {/* Detected Software Opportunity */}
           <GlassCard className="lg:col-span-2 p-6 space-y-4 border border-slate-200 dark:border-white/10 bg-[var(--card)] shadow-md">
             <div className="flex items-center justify-between flex-wrap gap-2">
@@ -592,25 +870,47 @@ export default function CompanyDetailPage() {
         </div>
 
         {/* Module 4 Requirement & Module 9 Recommendation */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6" id="requirements">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 scroll-mt-36" id="requirements">
           {requirement ? (
             <RequirementCard
               productOpportunity={requirement.product_opportunity || String(company.product_opportunity)}
               recommendedProduct={requirement.recommended_product || String(company.product_opportunity)}
               requirementText={requirement.requirement_text}
               aiReasoning={requirement.ai_reasoning}
+              aiReasoningWhy={(requirement as any).ai_reasoning_why}
+              aiReasoningSourceTrail={(requirement as any).ai_reasoning_source_trail}
               confidence={requirement.confidence || company.opportunity_confidence}
               generationMethod={requirement.generation_method}
+              onRegenerate={handleGenerateRequirement}
+              isRegenerating={isGeneratingRequirement}
             />
           ) : (
-            <RequirementCard
-              productOpportunity={String(company.product_opportunity || "MES")}
-              recommendedProduct={String(company.product_opportunity || "MES")}
-              requirementText={`Identified target opportunity for ${String(company.product_opportunity || "MES")} deployment based on industry classification and company profile.`}
-              aiReasoning={`Signals indicate operational workflow scaling requirement matching Micraft ${String(company.product_opportunity || "MES")} product specifications.`}
-              confidence={company.opportunity_confidence || 85}
-              generationMethod="rule_based"
-            />
+            <GlassCard className="p-6 border border-slate-200 dark:border-white/10 bg-[var(--card)] shadow-md flex flex-col justify-between space-y-4">
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Sparkles className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+                  <span className="text-xs font-extrabold text-[var(--foreground-secondary)] uppercase tracking-wider">
+                    Business Requirement (Module 4)
+                  </span>
+                </div>
+                <h4 className="text-sm font-bold text-[var(--foreground)]">No Requirement Identified Yet</h4>
+                <p className="text-xs text-[var(--foreground-secondary)] leading-relaxed">
+                  Run the AI Requirement engine to generate an operational software requirement grounded in this company's manufacturing footprint, machinery, and compliance certifications.
+                </p>
+              </div>
+              <div className="pt-2">
+                <ClayButton
+                  variant="primary"
+                  size="sm"
+                  onClick={handleGenerateRequirement}
+                  disabled={isGeneratingRequirement}
+                  className="w-full sm:w-auto"
+                >
+                  <Sparkles className={`w-3.5 h-3.5 ${isGeneratingRequirement ? "animate-spin text-cyan-400" : ""}`} />
+                  <span>{isGeneratingRequirement ? "Analyzing Operations..." : "Generate AI Requirement"}</span>
+                </ClayButton>
+              </div>
+            </GlassCard>
           )}
 
           {recommendation ? (
@@ -637,7 +937,7 @@ export default function CompanyDetailPage() {
         </div>
 
         {/* Module 5 Decision Makers & Module 6 Contacts */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6" id="decision-makers">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 scroll-mt-36" id="decision-makers">
           <DecisionMakerStack
             decisionMakers={formattedDMs.length > 0 ? formattedDMs : [
               {
@@ -653,7 +953,7 @@ export default function CompanyDetailPage() {
             productCategory={String(company.product_opportunity || "MES")}
           />
 
-          <div id="contacts">
+          <div id="contacts" className="scroll-mt-36">
             <ContactList
               contacts={formattedContacts.length > 0 ? formattedContacts : [
                 {
@@ -674,7 +974,7 @@ export default function CompanyDetailPage() {
         </div>
 
         {/* Milestone A: AI Hyper-Personalized Outreach Engine */}
-        <div id="outreach">
+        <div id="outreach" className="scroll-mt-36">
           <OutreachComposer
             companyId={companyId}
             companyName={company.name}
@@ -698,6 +998,7 @@ export default function CompanyDetailPage() {
           </div>
         </div>
       </div>
-    </ProtectedRoute>
+    </div>
+  </ProtectedRoute>
   );
 }

@@ -632,10 +632,10 @@ export function AIEngine3D() {
                 <div className="p-3.5 rounded-2xl bg-slate-900/80 border border-slate-800 flex flex-col justify-between">
                   <span className="text-xs font-medium text-slate-400 flex items-center gap-1.5">
                     <Award className="w-3.5 h-3.5 text-amber-400" />
-                    Top Lead Score
+                    AI Pipeline State
                   </span>
                   <span className="text-2xl font-black text-emerald-400 mt-2 font-mono">
-                    94/100
+                    Active
                   </span>
                 </div>
               </div>
@@ -644,21 +644,21 @@ export function AIEngine3D() {
               <div className="p-3.5 rounded-2xl bg-cyan-950/30 border border-cyan-500/30 flex items-center justify-between">
                 <div className="flex flex-col">
                   <span className="text-[10px] uppercase tracking-wider text-cyan-400 font-bold">
-                    🔥 Highest Priority Opportunity
+                    Autonomous AI Discovery
                   </span>
                   <span className="text-xs font-bold text-white mt-0.5">
-                    Apex Precision Engineering
+                    Live Lead Qualification Engine
                   </span>
-                  <span className="text-[10px] text-slate-400">MES Plant Automation Upgrade</span>
+                  <span className="text-[10px] text-slate-400">Discover and score high-fit B2B prospects</span>
                 </div>
                 <button
                   onClick={() => {
                     setIsCenterModalOpen(false);
-                    router.push("/leads");
+                    router.push("/discovery");
                   }}
                   className="px-3 py-1.5 rounded-xl bg-cyan-500 text-slate-950 font-bold text-xs hover:bg-cyan-400 transition-colors cursor-pointer"
                 >
-                  View
+                  Discover
                 </button>
               </div>
 

@@ -5,7 +5,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.core.database import engine, Base, SessionLocal
-from app.api import health, auth, companies, classification, intelligence, leads, pipeline, followup, export, search, audit, analytics, notifications, outreach
+from app.api import health, auth, companies, classification, intelligence, leads, pipeline, followup, export, search, audit, analytics, notifications, outreach, dashboard, discovery
 from app.api import ws as ws_router
 from app.services.seed import seed_db
 
@@ -112,8 +112,10 @@ app.include_router(export.router, prefix=f"{settings.API_V1_STR}/export", tags=[
 app.include_router(search.router, prefix=f"{settings.API_V1_STR}/search", tags=["Smart Search"])
 app.include_router(audit.router, prefix=f"{settings.API_V1_STR}/audit-logs", tags=["Audit Logs"])
 app.include_router(analytics.router, prefix=f"{settings.API_V1_STR}/analytics", tags=["Analytics"])
+app.include_router(dashboard.router, prefix=f"{settings.API_V1_STR}/dashboard", tags=["Dashboard"])
 app.include_router(notifications.router, prefix=f"{settings.API_V1_STR}/notifications", tags=["Notifications"])
 app.include_router(outreach.router, prefix=settings.API_V1_STR, tags=["Outreach Drafts"])
+app.include_router(discovery.router, prefix=f"{settings.API_V1_STR}/discovery", tags=["AI Company Discovery"])
 app.include_router(ws_router.router, prefix="/ws", tags=["WebSocket"])
 
 @app.get("/")

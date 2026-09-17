@@ -18,52 +18,83 @@ branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
 
+from app.core.database import Base  # noqa: F401
+import app.models.user              # noqa: F401
+import app.models.company           # noqa: F401
+import app.models.pipeline          # noqa: F401
+import app.models.intelligence      # noqa: F401
+import app.models.followup          # noqa: F401
+import app.models.audit             # noqa: F401
+
+
 def upgrade() -> None:
-    """Upgrade schema."""
-    with op.batch_alter_table('business_requirements') as batch_op:
-        batch_op.add_column(sa.Column('generation_method', sa.String(), nullable=False, server_default='rule_based'))
+    """Upgrade schema — ensure all base tables exist and apply initial adjustments."""
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
+    tables = inspector.get_table_names()
 
-    with op.batch_alter_table('companies') as batch_op:
-        batch_op.alter_column('lead_score_cached',
-                   existing_type=sa.INTEGER(),
-                   nullable=False,
-                   existing_server_default=sa.text('0'))
-        batch_op.alter_column('lead_priority',
-                   existing_type=sa.VARCHAR(),
-                   nullable=False,
-                   existing_server_default=sa.text('(COLD)'))
-        batch_op.create_index(op.f('ix_companies_lead_id'), ['lead_id'], unique=False)
-        batch_op.create_index('ix_company_location', ['country', 'state', 'city'], unique=False)
-        batch_op.create_index('ix_company_opportunity_stage_industry', ['product_opportunity', 'sales_stage', 'industry'], unique=False)
-        batch_op.create_index('ix_company_score_priority', ['lead_score_cached', 'lead_priority'], unique=False)
+    # If tables don't exist (e.g. fresh database), create them from metadata
+    if 'companies' not in tables or 'users' not in tables:
+        Base.metadata.create_all(bind=bind, checkfirst=True)
+        return
 
-    with op.batch_alter_table('contacts') as batch_op:
-        batch_op.alter_column('source_url',
-                   existing_type=sa.VARCHAR(),
-                   nullable=False,
-                   server_default='')
-        batch_op.alter_column('date_discovered',
-                   existing_type=sa.DATETIME(),
-                   nullable=False,
-                   server_default=sa.func.now())
+    # If tables already exist, apply incremental adjustments safely
+    if 'business_requirements' in tables:
+        cols = [c['name'] for c in inspector.get_columns('business_requirements')]
+        if 'generation_method' not in cols:
+            with op.batch_alter_table('business_requirements') as batch_op:
+                batch_op.add_column(sa.Column('generation_method', sa.String(), nullable=False, server_default='rule_based'))
 
-    with op.batch_alter_table('decision_makers') as batch_op:
-        batch_op.create_index('ix_decision_maker_title', ['title'], unique=False)
+    if 'companies' in tables:
+        with op.batch_alter_table('companies') as batch_op:
+            batch_op.alter_column('lead_score_cached',
+                       existing_type=sa.INTEGER(),
+                       nullable=False,
+                       existing_server_default=sa.text('0'))
+            batch_op.alter_column('lead_priority',
+                       existing_type=sa.VARCHAR(),
+                       nullable=False,
+                       existing_server_default=sa.text('(COLD)'))
+            batch_op.create_index(op.f('ix_companies_lead_id'), ['lead_id'], unique=False)
+            batch_op.create_index('ix_company_location', ['country', 'state', 'city'], unique=False)
+            batch_op.create_index('ix_company_opportunity_stage_industry', ['product_opportunity', 'sales_stage', 'industry'], unique=False)
+            batch_op.create_index('ix_company_score_priority', ['lead_score_cached', 'lead_priority'], unique=False)
 
-    with op.batch_alter_table('lead_qualifications') as batch_op:
-        batch_op.add_column(sa.Column('generation_method', sa.String(), nullable=False, server_default='rule_based'))
+    if 'contacts' in tables:
+        with op.batch_alter_table('contacts') as batch_op:
+            batch_op.alter_column('source_url',
+                       existing_type=sa.VARCHAR(),
+                       nullable=False,
+                       server_default='')
 
-    with op.batch_alter_table('lead_scores') as batch_op:
-        batch_op.add_column(sa.Column('generation_method', sa.String(), nullable=False, server_default='rule_based'))
+    if 'decision_makers' in tables:
+        with op.batch_alter_table('decision_makers') as batch_op:
+            batch_op.create_index('ix_decision_maker_title', ['title'], unique=False)
 
-    with op.batch_alter_table('product_recommendations') as batch_op:
-        batch_op.add_column(sa.Column('generation_method', sa.String(), nullable=False, server_default='rule_based'))
+    if 'lead_qualifications' in tables:
+        cols = [c['name'] for c in inspector.get_columns('lead_qualifications')]
+        if 'generation_method' not in cols:
+            with op.batch_alter_table('lead_qualifications') as batch_op:
+                batch_op.add_column(sa.Column('generation_method', sa.String(), nullable=False, server_default='rule_based'))
 
-    with op.batch_alter_table('users') as batch_op:
-        batch_op.alter_column('failed_login_attempts',
-                   existing_type=sa.INTEGER(),
-                   nullable=False,
-                   existing_server_default=sa.text('0'))
+    if 'lead_scores' in tables:
+        cols = [c['name'] for c in inspector.get_columns('lead_scores')]
+        if 'generation_method' not in cols:
+            with op.batch_alter_table('lead_scores') as batch_op:
+                batch_op.add_column(sa.Column('generation_method', sa.String(), nullable=False, server_default='rule_based'))
+
+    if 'product_recommendations' in tables:
+        cols = [c['name'] for c in inspector.get_columns('product_recommendations')]
+        if 'generation_method' not in cols:
+            with op.batch_alter_table('product_recommendations') as batch_op:
+                batch_op.add_column(sa.Column('generation_method', sa.String(), nullable=False, server_default='rule_based'))
+
+    if 'users' in tables:
+        with op.batch_alter_table('users') as batch_op:
+            batch_op.alter_column('failed_login_attempts',
+                       existing_type=sa.INTEGER(),
+                       nullable=False,
+                       existing_server_default=sa.text('0'))
 
 
 def downgrade() -> None:

@@ -7,7 +7,7 @@ from typing import Optional, List, Dict, Any
 from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 from pydantic import BaseModel
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.core.database import get_db
 from app.api.auth import get_current_user, check_lead_access, apply_lead_scope
@@ -46,15 +46,18 @@ def get_pipeline_board(
     """Returns leads grouped by pipeline stage for the Kanban board with role scoping."""
     query = db.query(Company)
     query = apply_lead_scope(query, current_user, owner_scope)
-    companies = query.all()
+    companies = query.options(
+        joinedload(Company.lead_qualification),
+        joinedload(Company.lead_score),
+    ).all()
     
     stages = [s.value for s in PipelineStage]
     board: Dict[str, List[Dict[str, Any]]] = {stage: [] for stage in stages}
 
     for comp in companies:
         stage = comp.sales_stage if comp.sales_stage in board else "NEW_LEAD"
-        qual = db.query(LeadQualification).filter_by(company_id=comp.id).first()
-        score = db.query(LeadScore).filter_by(company_id=comp.id).first()
+        qual = comp.lead_qualification
+        score = comp.lead_score
 
         board[stage].append({
             "id": comp.id,

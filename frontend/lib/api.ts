@@ -4,9 +4,32 @@
  * All requests attach Authorization: Bearer <token> from localStorage.
  * Endpoint paths are aligned to the actual FastAPI router registrations.
  */
-import type { AuthResponse, PaginatedLeadsResponse, UnifiedLeadRead, SmartSearchResult, FollowUpRead } from "@/types/api";
+import type {
+  AuthResponse,
+  PaginatedLeadsResponse,
+  UnifiedLeadRead,
+  SmartSearchResult,
+  FollowUpRead,
+  DashboardSummaryResponse,
+  CompanyEnrichResponse,
+  BatchEnrichResponse,
+  BusinessRequirementRead,
+  CompanyBriefing,
+} from "@/types/api";
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
+function resolveApiBase(): string {
+  const envUrl = process.env.NEXT_PUBLIC_API_URL;
+  if (!envUrl || envUrl.trim() === "") {
+    return "/api/v1";
+  }
+  const clean = envUrl.trim().replace(/\/+$/, "");
+  if (clean.endsWith("/api/v1")) {
+    return clean;
+  }
+  return `${clean}/api/v1`;
+}
+
+const API_BASE = resolveApiBase();
 const TOKEN_KEY = "micraft_access_token";
 const CSRF_KEY = "micraft_csrf_token";
 
@@ -269,10 +292,6 @@ async function getNotifications(): Promise<NotificationResponse> {
   return get<NotificationResponse>(`/notifications`);
 }
 
-async function getAnalyticsOverview() {
-  return get<any>(`/analytics/overview`);
-}
-
 // ─── Module 1-3: Companies & Classification ───────────────────────────────────
 
 async function getCompanies(params?: Record<string, string | number>) {
@@ -280,6 +299,21 @@ async function getCompanies(params?: Record<string, string | number>) {
     Object.fromEntries(Object.entries(params).map(([k, v]) => [k, String(v)]))
   ).toString() : "";
   return get(`/companies${q}`);
+}
+
+async function createCompany(data: {
+  name: string;
+  industry: string;
+  sub_industry?: string;
+  city?: string;
+  state?: string;
+  country?: string;
+  website?: string;
+  product_opportunity?: string;
+  opportunity_confidence?: number;
+  size_range?: string;
+}) {
+  return post<any>("/companies", data);
 }
 
 async function getCompanyDetail(id: number) {
@@ -297,6 +331,97 @@ async function classifyCompany(id: number) {
 async function runFullPipeline(id: number) {
   return post(`/companies/${id}/run-full-pipeline`);
 }
+
+// ─── Module 4: Business Requirement Generation ───────────────────────────────
+
+async function generateBusinessRequirement(companyId: number): Promise<BusinessRequirementRead> {
+  return post<BusinessRequirementRead>(`/companies/${companyId}/generate-requirement`);
+}
+
+async function getBusinessRequirement(companyId: number): Promise<BusinessRequirementRead | null> {
+  return get<BusinessRequirementRead | null>(`/companies/${companyId}/requirement`);
+}
+
+// ─── Module 2: Company Operational Enrichment ────────────────────────────────
+
+async function enrichCompany(id: number, runLiveFetch: boolean = true): Promise<CompanyEnrichResponse> {
+  return post<CompanyEnrichResponse>(`/companies/${id}/enrich?run_live_fetch=${runLiveFetch}`);
+}
+
+async function enrichCompaniesBatch(limit: number = 10, unenrichedOnly: boolean = true): Promise<BatchEnrichResponse> {
+  return post<BatchEnrichResponse>(`/companies/enrich-batch?limit=${limit}&unenriched_only=${unenrichedOnly}`);
+}
+
+// ─── Phase 12: AI Company Briefing (Pre-Call Guidance Summary) ───────────────
+
+async function getCompanyBriefing(companyId: number): Promise<CompanyBriefing> {
+  return get<CompanyBriefing>(`/companies/${companyId}/briefing`);
+}
+
+async function generateCompanyBriefing(companyId: number, forceRefresh: boolean = false): Promise<CompanyBriefing> {
+  return post<CompanyBriefing>(`/companies/${companyId}/briefing?force_refresh=${forceRefresh}`);
+}
+
+export interface BulkImportResponse {
+  total_received: number;
+  imported_count: number;
+  duplicates_skipped: number;
+  failed_count: number;
+  imported_company_ids: number[];
+  message: string;
+}
+
+async function bulkImportCompanies(companies: any[], default_owner?: string): Promise<BulkImportResponse> {
+  return post<BulkImportResponse>("/companies/bulk-import", {
+    companies,
+    default_owner,
+  });
+}
+
+// ─── Module 1: AI Discovery Agent ─────────────────────────────────────────────
+
+async function getDiscoveryClusters() {
+  return get<any[]>("/discovery/clusters");
+}
+
+async function startDiscoveryJob(criteria: any) {
+  return post<any>("/discovery/jobs", criteria);
+}
+
+async function getDiscoveryJob(jobId: string) {
+  return get<any>(`/discovery/jobs/${jobId}`, undefined, true);
+}
+
+async function quickScanDiscovery(criteria: any) {
+  return post<any[]>("/discovery/quick-scan", criteria);
+}
+
+// ─── Ongoing Autonomous Discovery Scheduler (Phase 20) ─────────────────────────
+
+export interface DiscoverySchedulerStatus {
+  is_enabled: boolean;
+  interval_hours: number;
+  status: "idle" | "running" | "paused";
+  last_run_at: string | null;
+  next_run_at: string | null;
+  total_cycles_completed: number;
+  last_cycle_discovered_count: number;
+  active_corridor: string;
+  last_error: string | null;
+}
+
+async function getDiscoverySchedulerStatus(): Promise<DiscoverySchedulerStatus> {
+  return get<DiscoverySchedulerStatus>("/discovery/scheduler/status");
+}
+
+async function toggleDiscoveryScheduler(enabled: boolean): Promise<DiscoverySchedulerStatus> {
+  return post<DiscoverySchedulerStatus>(`/discovery/scheduler/toggle?enabled=${enabled}`);
+}
+
+async function triggerDiscoveryRunNow(): Promise<any> {
+  return post<any>("/discovery/scheduler/run-now");
+}
+
 
 // ─── Module 11: Sales Pipeline ────────────────────────────────────────────────
 
@@ -421,6 +546,41 @@ async function updateOutreachDraft(draftId: number, data: { subject?: string; bo
   return put<OutreachDraftItem>(`/outreach/${draftId}`, data);
 }
 
+// ─── Dashboard Overview (Redesign) ──────────────────────────────────────────
+
+async function getDashboardSummary(): Promise<DashboardSummaryResponse> {
+  return get<DashboardSummaryResponse>("/dashboard/summary");
+}
+
+// ─── Module 15: Analytics ─────────────────────────────────────────────────────
+
+export interface AnalyticsOverviewResponse {
+  role: "ADMIN" | "SALES_OWNER";
+  user_id: number;
+  user_name: string;
+  total_leads: number;
+  unassigned_leads?: number;
+  hot_leads: number;
+  active_pipeline: number;
+  won_leads: number;
+  pending_tasks: number;
+  product_breakdown: Record<string, number>;
+  stage_breakdown: Record<string, number>;
+  team_breakdown?: Array<{
+    user_id: number | null;
+    name: string;
+    email: string;
+    assigned_leads: number;
+    hot_leads: number;
+    won_leads: number;
+    overdue_tasks: number;
+  }> | null;
+}
+
+async function getAnalyticsOverview(): Promise<AnalyticsOverviewResponse> {
+  return get<AnalyticsOverviewResponse>("/analytics/overview");
+}
+
 // ─── Named export ─────────────────────────────────────────────────────────────
 
 export const api = {
@@ -430,6 +590,9 @@ export const api = {
   getStoredToken,
   storeToken,
   clearToken,
+
+  // Dashboard Overview
+  getDashboardSummary,
 
   // Leads (Module 10)
   getUnifiedLeads,
@@ -451,12 +614,31 @@ export const api = {
   getOutreachDrafts,
   updateOutreachDraft,
 
+  // Discovery (Module 1)
+  getDiscoveryClusters,
+  startDiscoveryJob,
+  getDiscoveryJob,
+  quickScanDiscovery,
+  getDiscoverySchedulerStatus,
+  toggleDiscoveryScheduler,
+  triggerDiscoveryRunNow,
+
+  // Module 4: Requirements
+  generateBusinessRequirement,
+  getBusinessRequirement,
+
   // Companies
   getCompanies,
+  createCompany,
   getCompanyDetail,
   getFullIntelligence,
   classifyCompany,
   runFullPipeline,
+  enrichCompany,
+  enrichCompaniesBatch,
+  getCompanyBriefing,
+  generateCompanyBriefing,
+  bulkImportCompanies,
 
   // Pipeline (Module 11)
   getPipelineBoard,

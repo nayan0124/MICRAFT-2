@@ -1,25 +1,32 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
+import React, { useState, useEffect, useMemo } from "react";
 import { ProtectedRoute } from "@/components/shell/ProtectedRoute";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { ClayButton } from "@/components/ui/ClayButton";
-import { OpportunityBadge } from "@/components/ui/OpportunityBadge";
-import { INITIAL_COMPANIES, CompanyLead } from "@/lib/mockData";
+import { AnimatedSearchBar } from "@/components/ui/AnimatedSearchBar";
+import { CompanyCard } from "@/components/ui/CompanyCard";
+import { SkeletonLoader } from "@/components/ui/SkeletonLoader";
+import { UnifiedLeadRead } from "@/types/api";
+import { api } from "@/lib/api";
 import { motion, AnimatePresence } from "framer-motion";
+import { cardStaggerContainer } from "@/lib/motion";
 import {
   Bot,
-  UserCheck,
-  CheckCircle2,
-  ChevronRight,
   Compass,
   Search,
+  X,
+  SlidersHorizontal,
+  ArrowUpDown,
+  Factory,
+  FileText,
+  Truck,
+  MapPin,
+  Sparkles,
+  CheckCircle2,
+  Building2,
+  FilterX
 } from "lucide-react";
-
-import { AnimatedSearchBar } from "@/components/ui/AnimatedSearchBar";
-import { SkeletonLoader } from "@/components/ui/SkeletonLoader";
-import { api } from "@/lib/api";
 
 const SUGGESTED_PROMPTS = [
   "Show high-potential MES leads in Pune",
@@ -28,93 +35,180 @@ const SUGGESTED_PROMPTS = [
   "Show Plant Heads at automotive manufacturers in Maharashtra",
 ];
 
+interface InterpretedFilterChip {
+  id: string;
+  type: "product" | "location" | "score" | "industry" | "status" | "keyword";
+  label: string;
+  value: string;
+}
+
 export default function AISearchPage() {
-  const [promptInput, setPromptInput] = useState("Show high-potential MES leads in Pune");
+  const [promptInput, setPromptInput] = useState("");
   const [isSearching, setIsSearching] = useState(false);
-  const [extractedTags, setExtractedTags] = useState<string[]>([
-    "Software Need: MES",
-    "Location: Pune, MH",
-    "Industry: Automotive & Industrial",
-    "Score: >85",
-  ]);
+  const [activeChips, setActiveChips] = useState<InterpretedFilterChip[]>([]);
+  const [results, setResults] = useState<UnifiedLeadRead[]>([]);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [searchMethod, setSearchMethod] = useState<string | null>(null);
+  const [sortBy, setSortBy] = useState<"relevance" | "score_desc" | "score_asc" | "name_asc" | "date_desc">("relevance");
 
-  const [results, setResults] = useState<CompanyLead[]>(INITIAL_COMPANIES);
-
-
-  const handleRunAISearch = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!promptInput.trim()) return;
+  // Execute NLP Query & Fetch Leads
+  const executeSearch = async (queryText: string, customChips?: InterpretedFilterChip[]) => {
+    if (!queryText.trim() && (!customChips || customChips.length === 0)) return;
 
     setIsSearching(true);
-    try {
-      // 1. NLP Query Parsing via backend Smart Search endpoint
-      const smartRes = await api.smartSearch(promptInput);
-      // Map parameter_chips (array of {label, value, color}) to display strings
-      const chipLabels = (smartRes.parameter_chips || []).map(
-        (c: { label: string; value: string }) => `${c.label}: ${c.value}`
-      );
-      setExtractedTags(chipLabels);
+    setHasSearched(true);
 
-      // 2. Query matching leads with extracted parameters
-      const params: Record<string, string> = { q: promptInput };
-      const pf = smartRes.parsed_filters || {};
-      if (pf.products?.[0]) params.product = pf.products[0];
-      if (pf.locations?.[0]) params.location = pf.locations[0];
+    try {
+      let currentChips = customChips;
+
+      // 1. If no custom chips provided, parse NLP query through Smart Search endpoint
+      if (!currentChips) {
+        const smartRes = await api.smartSearch(queryText);
+        setSearchMethod((smartRes as any)?.generation_method || null);
+        const parsed = smartRes.filters || {};
+        const newChips: InterpretedFilterChip[] = [];
+
+        if (parsed.product) {
+          newChips.push({ id: `p-${Date.now()}`, type: "product", label: "Product", value: parsed.product });
+        }
+        if (parsed.location) {
+          newChips.push({ id: `l-${Date.now()}`, type: "location", label: "Location", value: parsed.location });
+        }
+        if (parsed.min_score) {
+          newChips.push({ id: `s-${Date.now()}`, type: "score", label: "Score", value: `≥ ${parsed.min_score}` });
+        }
+        if (parsed.status) {
+          newChips.push({ id: `st-${Date.now()}`, type: "status", label: "Status", value: parsed.status });
+        }
+        if (parsed.industry) {
+          newChips.push({ id: `ind-${Date.now()}`, type: "industry", label: "Industry", value: parsed.industry });
+        }
+
+        currentChips = newChips;
+        setActiveChips(newChips);
+      }
+
+      // 2. Build Query Parameters for /leads endpoint from active chips
+      const params: Record<string, any> = { limit: 30 };
+
+      currentChips.forEach((chip) => {
+        if (chip.type === "product") params.product = chip.value;
+        if (chip.type === "location") params.location = chip.value;
+        if (chip.type === "score") {
+          const scoreNum = chip.value.replace(/[^0-9]/g, "");
+          if (scoreNum) params.min_score = Number(scoreNum);
+        }
+        if (chip.type === "status") params.status = chip.value;
+        if (chip.type === "industry") params.industry = chip.value;
+      });
+
+      // If no structural chips, pass raw search query
+      if (currentChips.length === 0 && queryText.trim()) {
+        params.q = queryText.trim();
+      }
 
       const leadsRes = await api.getUnifiedLeads(params);
-      // Cast to CompanyLead[] for now — full migration to UnifiedLeadRead planned in Phase 2
-      setResults((leadsRes.leads || []) as unknown as CompanyLead[]);
+      const leadsList = (leadsRes.leads || []) as UnifiedLeadRead[];
+      setResults(leadsList);
     } catch (err) {
-      console.error(err);
+      console.error("AI Search execution failed:", err);
+      // Fallback: try direct text query
+      try {
+        const fallbackRes = await api.getUnifiedLeads({ q: queryText.trim(), limit: 30 });
+        setResults((fallbackRes.leads || []) as UnifiedLeadRead[]);
+      } catch {
+        setResults([]);
+      }
     } finally {
       setIsSearching(false);
     }
   };
 
-  const selectSuggested = (txt: string) => {
-    setPromptInput(txt);
+  // Run initial search on mount
+  useEffect(() => {
+    executeSearch(promptInput, activeChips);
+  }, []);
+
+  // Handle Suggested Prompt Click
+  const handleSelectSuggested = (prompt: string) => {
+    setPromptInput(prompt);
+    executeSearch(prompt);
   };
+
+  // Remove individual interpreted chip and re-run search immediately
+  const handleRemoveChip = (chipId: string) => {
+    const updated = activeChips.filter((c) => c.id !== chipId);
+    setActiveChips(updated);
+    executeSearch(promptInput, updated);
+  };
+
+  // Clear all chips
+  const handleClearAllChips = () => {
+    setActiveChips([]);
+    executeSearch(promptInput, []);
+  };
+
+  // Sort results
+  const sortedResults = useMemo(() => {
+    const list = [...results];
+    const getScore = (item: UnifiedLeadRead) =>
+      item.score?.overall_score ?? (item as any).lead_score_cached ?? (item as any).lead_score ?? 0;
+
+    switch (sortBy) {
+      case "score_desc":
+        return list.sort((a, b) => getScore(b) - getScore(a));
+      case "score_asc":
+        return list.sort((a, b) => getScore(a) - getScore(b));
+      case "name_asc":
+        return list.sort((a, b) => (a.name || "").localeCompare(b.name || ""));
+      case "date_desc":
+        return list.sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
+      case "relevance":
+      default:
+        return list;
+    }
+  }, [results, sortBy]);
 
   return (
     <ProtectedRoute>
-      <div className="max-w-5xl mx-auto space-y-8 px-6 py-8">
+      <div className="max-w-5xl mx-auto space-y-8 px-4 sm:px-6 py-8">
         {/* ── HEADER ── */}
         <div className="space-y-2">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans text-cyan-700 dark:text-[#8B949E] bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
-            <Bot className="w-3.5 h-3.5 text-cyan-500" />
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans text-cyan-400 bg-cyan-500/10 border border-cyan-500/20">
+            <Bot className="w-3.5 h-3.5" />
             <span>Natural Language Intent Parsing</span>
           </div>
-          <h1 className="font-serif text-4xl sm:text-5xl font-normal tracking-tight text-[var(--foreground)]">
+          <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl font-normal tracking-tight text-[var(--foreground)]">
             Natural Language Lead Search
           </h1>
-          <p className="font-sans text-sm text-[var(--foreground-secondary)] max-w-xl">
+          <p className="font-sans text-sm text-[var(--foreground-muted)] max-w-xl">
             Query B2B sales intelligence and software requirements using plain conversational English.
           </p>
         </div>
 
-        {/* ── STEEP AI COMPOSER HERO SEARCH PANEL ── */}
-        <GlassCard variant="neutral" interactive={false} className="p-8 space-y-6">
+        {/* ── SEARCH HERO PANEL ── */}
+        <GlassCard variant="neutral" interactive={false} className="p-6 sm:p-8 space-y-6">
           <AnimatedSearchBar
             value={promptInput}
             onChange={setPromptInput}
-            onSearch={() => handleRunAISearch(new Event('submit') as any)}
+            onSearch={() => executeSearch(promptInput)}
             placeholder="Ask Micraft AI: e.g. 'Show high-potential MES leads in Pune'..."
             isLoading={isSearching}
             resultCount={results.length}
           />
 
-          {/* Suggested Prompts */}
-          <div className="space-y-3 pt-3 border-t border-[#ececec] dark:border-[#2d3036]">
-            <span className="text-xs font-sans text-[#979799] uppercase tracking-wider flex items-center gap-1.5">
-              <Compass className="w-3.5 h-3.5 text-[#17191c] dark:text-white" />
-              Suggested Prompts:
+          {/* Clickable Suggested Prompts */}
+          <div className="space-y-3 pt-4 border-t border-[var(--border-subtle)]">
+            <span className="text-xs font-sans text-[var(--foreground-muted)] uppercase tracking-wider flex items-center gap-1.5 font-medium">
+              <Compass className="w-3.5 h-3.5 text-cyan-400" />
+              Suggested AI Prompts:
             </span>
             <div className="flex flex-wrap gap-2">
               {SUGGESTED_PROMPTS.map((p, idx) => (
                 <button
                   key={idx}
-                  onClick={() => selectSuggested(p)}
-                  className="px-3.5 py-1.5 rounded-full text-xs font-sans bg-white/8 text-white border-none hover:bg-white/18 cursor-pointer transition-colors"
+                  onClick={() => handleSelectSuggested(p)}
+                  className="px-3.5 py-1.5 rounded-full text-xs font-sans bg-white/[0.04] dark:bg-white/[0.03] text-[var(--foreground)] border border-white/10 hover:border-cyan-500/40 hover:bg-cyan-500/10 hover:text-cyan-400 cursor-pointer transition-all duration-200"
                 >
                   "{p}"
                 </button>
@@ -123,111 +217,113 @@ export default function AISearchPage() {
           </div>
         </GlassCard>
 
-        {/* ── AI INTERPRETED FILTERS BAR ── */}
+        {/* ── REMOVABLE AI INTERPRETED CHIPS BAR ── */}
         <AnimatePresence>
-          {extractedTags.length > 0 && (
+          {activeChips.length > 0 && (
             <motion.div
               initial={{ opacity: 0, y: -8 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: -8 }}
-              className="p-4 rounded-2xl bg-[#131722]/85 backdrop-blur-xl border-none flex flex-wrap items-center gap-2.5"
+              className="p-4 rounded-2xl bg-white/[0.03] dark:bg-[#161B22]/80 backdrop-blur-xl border border-white/10 flex flex-wrap items-center justify-between gap-3 shadow-sm"
             >
-              <span className="text-xs font-sans text-[#8B949E] uppercase tracking-wider mr-1">
-                AI Interpreted Scope:
-              </span>
-              <div className="flex flex-wrap gap-2">
-                {extractedTags.map((tag, idx) => (
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="text-xs font-sans text-[var(--foreground-muted)] uppercase tracking-wider font-semibold mr-1 flex items-center gap-1.5">
+                  <Sparkles className="w-3.5 h-3.5 text-cyan-400" />
+                  Interpreted Scope:
+                </span>
+                {activeChips.map((chip) => (
                   <span
-                    key={idx}
-                    className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full text-xs font-sans font-bold bg-gradient-to-r from-[#FF7B72] to-[#E55B4C] text-white shadow-md shadow-[#FF7B72]/20 border-none"
+                    key={chip.id}
+                    className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans font-medium bg-gradient-to-r from-cyan-500/15 to-teal-500/15 text-cyan-300 border border-cyan-500/30 shadow-sm"
                   >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    {tag}
+                    <span>{chip.label}:</span>
+                    <strong className="text-white font-bold">{chip.value}</strong>
+                    <button
+                      onClick={() => handleRemoveChip(chip.id)}
+                      title={`Remove ${chip.label} filter`}
+                      className="ml-1 p-0.5 rounded-full hover:bg-white/20 text-cyan-300 hover:text-white cursor-pointer transition-colors"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
                   </span>
                 ))}
               </div>
+
+              <button
+                onClick={handleClearAllChips}
+                className="text-xs font-sans text-[var(--foreground-muted)] hover:text-rose-400 transition-colors flex items-center gap-1 cursor-pointer"
+              >
+                <FilterX className="w-3.5 h-3.5" />
+                <span>Clear Filters</span>
+              </button>
             </motion.div>
           )}
         </AnimatePresence>
 
         {/* ── RESULTS SECTION ── */}
         <div className="space-y-4">
-          <div className="flex items-center justify-between text-xs font-sans text-[#8B949E]">
-            <span>Matching Corporate Leads ({isSearching ? "..." : results.length})</span>
-            <span>Sorted by AI Relevance Score</span>
+          {/* Header Row: Result Count & Sort Dropdown */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-sans text-[var(--foreground-muted)]">
+            <span className="font-medium text-sm text-[var(--foreground)]">
+              Matching Corporate Leads ({isSearching ? "..." : sortedResults.length})
+            </span>
+
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1">
+                <ArrowUpDown className="w-3.5 h-3.5 text-cyan-400" />
+                Sort:
+              </span>
+              <select
+                value={sortBy}
+                onChange={(e) => setSortBy(e.target.value as any)}
+                className="px-2.5 py-1 rounded-lg bg-white/[0.04] dark:bg-[#161B22] border border-white/10 text-[var(--foreground)] text-xs focus:outline-none focus:border-cyan-500 cursor-pointer transition-colors"
+              >
+                <option value="relevance" className="bg-[#161B22] text-white">AI Relevance Score</option>
+                <option value="score_desc" className="bg-[#161B22] text-white">Highest Lead Score (0-100)</option>
+                <option value="score_asc" className="bg-[#161B22] text-white">Lowest Lead Score</option>
+                <option value="name_asc" className="bg-[#161B22] text-white">Company Name (A-Z)</option>
+                <option value="date_desc" className="bg-[#161B22] text-white">Recently Added</option>
+              </select>
+            </div>
           </div>
 
+          {/* Loading Shimmer */}
           {isSearching ? (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <SkeletonLoader type="card" count={4} />
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              <SkeletonLoader type="card" count={6} />
             </div>
-          ) : results.length === 0 ? (
-            <GlassCard variant="neutral" interactive={false} className="p-12 text-center space-y-3">
-              <Search className="w-10 h-10 mx-auto text-[#8B949E]" />
-              <h3 className="font-serif text-lg font-normal text-white">
-                No matching leads found
-              </h3>
-              <p className="font-sans text-xs text-[#8B949E]">
-                Try relaxing your search terms or pick one of the suggested AI prompts above.
-              </p>
+          ) : sortedResults.length === 0 ? (
+            /* Tailored No Match State */
+            <GlassCard variant="neutral" interactive={false} className="p-12 text-center space-y-4">
+              <Search className="w-12 h-12 mx-auto text-[var(--foreground-muted)] opacity-60" />
+              <div className="space-y-1">
+                <h3 className="font-serif text-lg font-normal text-[var(--foreground)]">
+                  No matching corporate leads found
+                </h3>
+                <p className="font-sans text-xs text-[var(--foreground-muted)] max-w-md mx-auto leading-relaxed">
+                  No companies currently match the interpreted scope. Try removing specific filter chips above, widening your location, or picking one of the suggested prompts.
+                </p>
+              </div>
+
+              {activeChips.length > 0 && (
+                <ClayButton variant="secondary" size="sm" onClick={handleClearAllChips}>
+                  <FilterX className="w-3.5 h-3.5" />
+                  <span>Clear Interpreted Filters</span>
+                </ClayButton>
+              )}
             </GlassCard>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              {results.map((comp) => (
-                <GlassCard
-                  key={comp.id}
-                  variant="neutral"
-                  interactive
-                  className="p-6 space-y-4 flex flex-col justify-between"
-                >
-                  <div className="space-y-3">
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="w-10 h-10 rounded-full bg-gradient-to-r from-[#FF7B72] to-[#E55B4C] text-white font-serif text-base font-bold flex items-center justify-center shrink-0 shadow-md">
-                          {comp.name.charAt(0)}
-                        </div>
-                        <div>
-                          <h3 className="font-sans text-base font-bold text-white leading-tight">
-                            {comp.name}
-                          </h3>
-                          <p className="font-sans text-xs text-[#8B949E] mt-0.5">
-                            {comp.industry}
-                          </p>
-                        </div>
-                      </div>
-                      <span className="text-xs font-sans font-bold px-3 py-1 rounded-full bg-white/10 text-white border-none">
-                        {comp.leadScore}pt
-                      </span>
-                    </div>
-
-                    <p className="font-sans text-xs text-[#C9D1D9] line-clamp-2 leading-relaxed">
-                      {comp.description || comp.aiQualification.potentialRequirement}
-                    </p>
-
-                    <div className="p-3 rounded-2xl bg-white/6 border-none space-y-1 text-xs font-sans">
-                      <div className="text-[10px] text-[#8B949E] uppercase tracking-wider">
-                        Target Contact Persona:
-                      </div>
-                      {comp.decisionMakers.slice(0, 1).map((dm) => (
-                        <div key={dm.id} className="font-medium text-white flex items-center gap-1.5">
-                          <UserCheck className="w-3.5 h-3.5 text-[#FF7B72]" />
-                          <span>{dm.name} — <span className="text-[#8B949E]">{dm.role}</span></span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div className="pt-3 border-t border-[#ececec] dark:border-[#2d3036] flex items-center justify-between">
-                    <OpportunityBadge opportunity={comp.productFit} confidence={comp.productConfidence} size="sm" />
-                    <Link href={`/lead/${comp.id}`}>
-                      <ClayButton variant="ghost" size="sm">
-                        <span>View Profile →</span>
-                      </ClayButton>
-                    </Link>
-                  </div>
-                </GlassCard>
+            /* Staggered Results Grid */
+            <motion.div
+              variants={cardStaggerContainer}
+              initial="hidden"
+              animate="show"
+              className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6"
+            >
+              {sortedResults.map((company, i) => (
+                <CompanyCard key={company.id} company={company} index={i} />
               ))}
-            </div>
+            </motion.div>
           )}
         </div>
       </div>

@@ -11,6 +11,8 @@ export const metadata: Metadata = {
   description: "AI-powered B2B Lead Intelligence, MES/DMS/Courier opportunity scanner and automated sales pipeline.",
 };
 
+// Docker live-reload verified
+
 export default function RootLayout({
   children,
 }: Readonly<{

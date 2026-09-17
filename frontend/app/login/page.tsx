@@ -8,7 +8,7 @@ import { ThemeToggle } from "@/components/shell/ThemeToggle";
 import { Sparkles, Lock, Mail, AlertCircle, ArrowRight, Cpu, Check } from "lucide-react";
 
 export default function LoginPage() {
-  const [email, setEmail] = useState("admin@micraft.sol");
+  const [email, setEmail] = useState("admin@micraft.solutions");
   const [password, setPassword] = useState("Micraft2026!Admin");
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,10 +52,10 @@ export default function LoginPage() {
   const fillQuickAcc = (role: "admin" | "sales") => {
     setActiveChip(role);
     if (role === "admin") {
-      setEmail("admin@micraft.sol");
+      setEmail("admin@micraft.solutions");
       setPassword("Micraft2026!Admin");
     } else {
-      setEmail("sales@micraft.sol");
+      setEmail("sales@micraft.solutions");
       setPassword("Micraft2026!Sales");
     }
     setError(null);
@@ -167,7 +167,7 @@ export default function LoginPage() {
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="name@micraft.sol"
+                  placeholder="name@micraft.solutions"
                   className="w-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] rounded-xl h-12 pl-11 pr-4 text-sm text-[var(--foreground)] placeholder-[var(--foreground-muted)] outline-none transition-all duration-200 focus:ring-2 focus:ring-cyan-500/40 focus:border-cyan-500"
                   required
                 />

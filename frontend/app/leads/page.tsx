@@ -11,12 +11,13 @@ import { useUnifiedLeads } from "@/hooks/useUnifiedLeads";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/lib/api";
-import { INITIAL_COMPANIES } from "@/lib/mockData";
 
 export default function LeadsPage() {
   const { user, isAdmin, isSalesOwner } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("all");
+  const [selectedStatus, setSelectedStatus] = useState("ALL");
+  const [selectedLocation, setSelectedLocation] = useState("ALL");
   const [ownerScope, setOwnerScope] = useState<string>("my"); // "my", "unassigned", "all"
 
   const debouncedQuery = useDebounce(searchQuery, 500);
@@ -26,38 +27,14 @@ export default function LeadsPage() {
   const { data, isLoading, isError, refetch } = useUnifiedLeads({
     q: debouncedQuery.trim() || undefined,
     product: selectedFilter !== "all" ? selectedFilter.toUpperCase() : undefined,
+    status: selectedStatus !== "ALL" ? selectedStatus : undefined,
+    location: selectedLocation !== "ALL" ? selectedLocation : undefined,
     owner_scope: effectiveScope !== "all" ? effectiveScope : undefined,
     limit: 24,
   });
 
-  // Use API response leads or fallback to INITIAL_COMPANIES if unauthenticated/offline
-  const rawLeads = data?.leads;
-  const isUsingFallback = isError || (!isLoading && !rawLeads);
-
-  const leads = rawLeads || (isUsingFallback ? INITIAL_COMPANIES.map((c) => ({
-    id: c.id,
-    name: c.name,
-    industry: c.industry,
-    city: c.city,
-    state: c.state,
-    size_range: c.employeeCount,
-    product_opportunity: (c.productFit as string) === "MES Software" ? "MES" : (c.productFit as string) === "DMS Software" ? "DMS" : (c.productFit as string) === "Courier Management Software" ? "COURIER" : "MULTIPLE",
-    opportunity_confidence: Math.round((c.productConfidence || 0.88) * 100),
-    score: { overall_score: c.leadScore || 85 },
-  })) : []);
-
-  // Client-side filtering when using fallback data
-  const filteredLeads = isUsingFallback
-    ? leads.filter((c) => {
-        const matchesQuery = !searchQuery.trim() ||
-          c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          c.industry.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          (c.city && c.city.toLowerCase().includes(searchQuery.toLowerCase()));
-        const matchesFilter = selectedFilter === "all" ||
-          c.product_opportunity.toLowerCase() === selectedFilter.toLowerCase();
-        return matchesQuery && matchesFilter;
-      })
-    : leads;
+  const leads = (data?.leads as any[]) || [];
+  const filteredLeads = leads;
 
   return (
     <div className="space-y-6 font-sans">
@@ -166,12 +143,18 @@ export default function LeadsPage() {
         </div>
 
         {/* Category Filter Chips — Always default to 'all' */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 relative">
+        <div className="flex items-center gap-2 overflow-x-auto pb-1 relative no-scrollbar">
           {[
             { id: "all", label: "All Opportunities" },
-            { id: "mes", label: "MES Software" },
-            { id: "dms", label: "DMS Software" },
-            { id: "courier", label: "Courier Software" },
+            { id: "mes", label: "MES" },
+            { id: "dms", label: "DMS" },
+            { id: "courier", label: "Courier" },
+            { id: "tms", label: "TMS" },
+            { id: "wms", label: "WMS" },
+            { id: "cal", label: "PrecisionCAL" },
+            { id: "craftmate", label: "CraftMate" },
+            { id: "crm", label: "CRM" },
+            { id: "ai_bot", label: "AI Bot" },
             { id: "multiple", label: "Multiple Need" },
           ].map((chip) => {
             const isActive = selectedFilter === chip.id;
@@ -179,7 +162,7 @@ export default function LeadsPage() {
               <button
                 key={chip.id}
                 onClick={() => setSelectedFilter(chip.id)}
-                className="relative px-4 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer z-10"
+                className="relative px-3.5 py-1.5 rounded-full text-xs font-semibold whitespace-nowrap transition-colors cursor-pointer z-10 shrink-0"
               >
                 {isActive && (
                   <motion.div
@@ -204,6 +187,54 @@ export default function LeadsPage() {
             );
           })}
         </div>
+
+        {/* Secondary Filter Controls: Priority & Strategic Hub */}
+        <div className="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-[var(--border-subtle)] text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold text-[var(--foreground-secondary)]">Priority:</span>
+            <div className="inline-flex p-0.5 rounded-lg bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
+              {[
+                { id: "ALL", label: "All" },
+                { id: "HOT", label: "HOT" },
+                { id: "WARM", label: "WARM" },
+                { id: "COLD", label: "COLD" },
+              ].map((p) => {
+                const isActive = selectedStatus === p.id;
+                return (
+                  <button
+                    key={p.id}
+                    onClick={() => setSelectedStatus(p.id)}
+                    className={`px-2.5 py-1 rounded-md font-semibold transition-all cursor-pointer ${
+                      isActive
+                        ? "bg-cyan-500 text-slate-950 font-bold shadow-sm"
+                        : "text-[var(--foreground-secondary)] hover:text-[var(--foreground)]"
+                    }`}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-[11px] font-semibold text-[var(--foreground-secondary)]">Strategic Hub:</span>
+            <select
+              value={selectedLocation}
+              onChange={(e) => setSelectedLocation(e.target.value)}
+              className="bg-[var(--surface-elevated)] border border-[var(--border-subtle)] text-[var(--foreground)] rounded-lg px-2.5 py-1 text-xs focus:outline-none focus:border-cyan-500 cursor-pointer"
+            >
+              <option value="ALL">All Hubs</option>
+              <option value="Pune">Pune &amp; Chakan</option>
+              <option value="Mumbai">Mumbai &amp; MMR</option>
+              <option value="Gujarat">Gujarat (Ahmedabad/Surat)</option>
+              <option value="Bangalore">Bangalore</option>
+              <option value="Chennai">Chennai</option>
+              <option value="Delhi">Delhi NCR</option>
+              <option value="Hyderabad">Hyderabad</option>
+            </select>
+          </div>
+        </div>
       </GlassCard>
 
       {/* Company Lead Grid */}
@@ -226,6 +257,8 @@ export default function LeadsPage() {
               onClick={() => {
                 setSelectedFilter("all");
                 setSearchQuery("");
+                setSelectedStatus("ALL");
+                setSelectedLocation("ALL");
               }}
               className="px-4 py-2 rounded-full text-xs font-semibold bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 hover:bg-cyan-500/30 cursor-pointer"
             >
@@ -244,42 +277,82 @@ export default function LeadsPage() {
             >
               <div className="space-y-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <h3 className="text-base font-bold text-[var(--foreground)] hover:text-cyan-600 dark:hover:text-cyan-300 transition-colors">
+                  <div className="min-w-0 flex-1">
+                    <h3 className="text-base font-bold text-[var(--foreground)] hover:text-cyan-600 dark:hover:text-cyan-300 transition-colors truncate">
                       {lead.name}
                     </h3>
-                    <div className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)] mt-0.5">
+                    <div className="flex items-center gap-2 text-xs text-[var(--foreground-secondary)] mt-0.5 truncate">
                       <span>{lead.industry}</span>
                       {lead.city && (
                         <>
                           <span>•</span>
                           <span className="flex items-center gap-1">
-                            <MapPin className="w-3 h-3 text-cyan-500" />
-                            {lead.city}{lead.state ? `, ${lead.state}` : ""}
+                            <MapPin className="w-3 h-3 text-cyan-500 shrink-0" />
+                            <span className="truncate">{lead.city}{lead.state ? `, ${lead.state}` : ""}</span>
                           </span>
                         </>
                       )}
                     </div>
                   </div>
 
-                  <span className="px-2.5 py-1 rounded-full text-xs font-mono font-extrabold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
-                    {lead.score?.overall_score ?? 85} Fit
-                  </span>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    {lead.qualification?.status && (
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${
+                        lead.qualification.status === "HOT"
+                          ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                          : lead.qualification.status === "WARM"
+                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
+                          : "bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30"
+                      }`}>
+                        {lead.qualification.status}
+                      </span>
+                    )}
+                    <span className="px-2.5 py-1 rounded-full text-xs font-mono font-extrabold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
+                      {lead.score?.overall_score ?? (lead.lead_score_cached || 75)} Fit
+                    </span>
+                  </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <OpportunityBadge
-                    opportunity={lead.product_opportunity}
-                    confidence={(lead.opportunity_confidence ?? 85) / (lead.opportunity_confidence > 1 ? 100 : 1)}
-                  />
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <OpportunityBadge
+                      opportunity={lead.product_opportunity}
+                      confidence={(lead.opportunity_confidence ?? 85) / (lead.opportunity_confidence > 1 ? 100 : 1)}
+                      size="sm"
+                    />
+                    {Array.isArray(lead.extended_fit_tags) && lead.extended_fit_tags.map((tag: string) => (
+                      <span
+                        key={tag}
+                        className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-cyan-500/10 text-cyan-700 dark:text-cyan-400 border border-cyan-500/20"
+                        title={`Secondary product fit: ${tag}`}
+                      >
+                        +{tag}
+                      </span>
+                    ))}
+                  </div>
                   <span className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${
                     lead.sales_owner
                       ? "bg-slate-800/40 text-slate-300 border-slate-700/60 dark:bg-slate-900/60 dark:text-slate-300 dark:border-slate-800"
-                      : "bg-amber-500/10 text-amber-400 border-amber-500/30"
+                      : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30"
                   }`}>
                     {lead.sales_owner ? `👤 ${lead.sales_owner}` : "Unassigned"}
                   </span>
                 </div>
+
+                {lead.certifications && lead.certifications.length > 0 && (
+                  <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[10px]">
+                    {lead.certifications.slice(0, 2).map((cert: string, cIdx: number) => (
+                      <span key={cIdx} className="px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-700 dark:text-teal-400 border border-teal-500/20 font-semibold">
+                        {cert}
+                      </span>
+                    ))}
+                    {lead.certifications.length > 2 && (
+                      <span className="text-[10px] text-[var(--foreground-muted)] font-semibold">
+                        +{lead.certifications.length - 2} more
+                      </span>
+                    )}
+                  </div>
+                )}
               </div>
 
               <div className="pt-3 border-t border-[var(--card-border)] flex items-center justify-between">

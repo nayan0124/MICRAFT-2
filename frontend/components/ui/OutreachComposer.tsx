@@ -152,21 +152,23 @@ export function OutreachComposer({
   return (
     <GlassCard className="p-6 space-y-6 border border-slate-200 dark:border-white/10 bg-[var(--card)] shadow-2xl">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
-        <div className="space-y-1">
-          <h2 className="text-lg font-bold text-[var(--foreground)] flex items-center gap-2">
-            <Send className="w-5 h-5 text-cyan-600 dark:text-cyan-400" />
-            <span>AI Hyper-Personalized Outreach Engine</span>
+      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4 pb-4 border-b border-slate-200 dark:border-white/10">
+        <div className="space-y-1.5 flex-1 min-w-0">
+          <h2 className="text-lg font-bold text-[var(--foreground)] flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center shrink-0">
+              <Send className="w-4 h-4 text-cyan-600 dark:text-cyan-400" />
+            </div>
+            <span className="truncate">AI Hyper-Personalized Outreach Engine</span>
           </h2>
-          <p className="text-xs text-[var(--foreground-secondary)] font-medium">
-            Generate tailored B2B cold emails rooted in {companyName}&apos;s verified {productOpportunity} operational gaps.
+          <p className="text-xs text-[var(--foreground-secondary)] font-medium leading-relaxed break-words">
+            Generate tailored B2B cold emails rooted in <span className="font-semibold text-[var(--foreground)]">{companyName}</span>&apos;s verified <span className="font-semibold text-cyan-600 dark:text-cyan-400">{productOpportunity}</span> operational gaps.
           </p>
         </div>
 
         {/* Decision Maker Selector */}
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 shrink-0 pt-1">
           <label className="text-xs font-semibold text-[var(--foreground-secondary)] flex items-center gap-1">
-            <User className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400" />
+            <User className="w-3.5 h-3.5 text-cyan-600 dark:text-cyan-400 shrink-0" />
             Target:
           </label>
           <div className="relative">

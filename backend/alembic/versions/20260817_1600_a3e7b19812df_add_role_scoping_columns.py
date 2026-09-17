@@ -20,15 +20,24 @@ depends_on: Union[str, Sequence[str], None] = None
 
 def upgrade() -> None:
     """Add sales_owner_id to companies and assigned_to_user_id to follow_up_tasks."""
-    with op.batch_alter_table('companies') as batch_op:
-        batch_op.add_column(sa.Column('sales_owner_id', sa.Integer(), nullable=True))
-        batch_op.create_foreign_key('fk_companies_sales_owner_id', 'users', ['sales_owner_id'], ['id'], ondelete='SET NULL')
-        batch_op.create_index('ix_companies_sales_owner_id', ['sales_owner_id'], unique=False)
+    bind = op.get_bind()
+    inspector = sa.inspect(bind)
 
-    with op.batch_alter_table('follow_up_tasks') as batch_op:
-        batch_op.add_column(sa.Column('assigned_to_user_id', sa.Integer(), nullable=True))
-        batch_op.create_foreign_key('fk_follow_up_tasks_assigned_to_user_id', 'users', ['assigned_to_user_id'], ['id'], ondelete='SET NULL')
-        batch_op.create_index('ix_follow_up_tasks_assigned_to_user_id', ['assigned_to_user_id'], unique=False)
+    if 'companies' in inspector.get_table_names():
+        comp_cols = [c['name'] for c in inspector.get_columns('companies')]
+        if 'sales_owner_id' not in comp_cols:
+            with op.batch_alter_table('companies') as batch_op:
+                batch_op.add_column(sa.Column('sales_owner_id', sa.Integer(), nullable=True))
+                batch_op.create_foreign_key('fk_companies_sales_owner_id', 'users', ['sales_owner_id'], ['id'], ondelete='SET NULL')
+                batch_op.create_index('ix_companies_sales_owner_id', ['sales_owner_id'], unique=False)
+
+    if 'follow_up_tasks' in inspector.get_table_names():
+        task_cols = [c['name'] for c in inspector.get_columns('follow_up_tasks')]
+        if 'assigned_to_user_id' not in task_cols:
+            with op.batch_alter_table('follow_up_tasks') as batch_op:
+                batch_op.add_column(sa.Column('assigned_to_user_id', sa.Integer(), nullable=True))
+                batch_op.create_foreign_key('fk_follow_up_tasks_assigned_to_user_id', 'users', ['assigned_to_user_id'], ['id'], ondelete='SET NULL')
+                batch_op.create_index('ix_follow_up_tasks_assigned_to_user_id', ['assigned_to_user_id'], unique=False)
 
 
 def downgrade() -> None:

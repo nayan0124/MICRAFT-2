@@ -57,8 +57,15 @@ export function TopBar() {
             aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} mode`}
             className="flex items-center p-1 rounded-full bg-[var(--surface-elevated)] border border-[var(--border-subtle)] cursor-pointer shadow-inner relative w-16 h-8 transition-colors focus-visible:ring-2 focus-visible:ring-cyan-500 focus-visible:outline-none"
           >
+            {/* Background inactive icons */}
+            <div className="absolute inset-0 px-2 flex items-center justify-between pointer-events-none">
+              <Sun className={`w-3.5 h-3.5 transition-opacity duration-300 ${theme === "dark" ? "text-slate-400 dark:text-slate-600 opacity-40" : "opacity-0"}`} />
+              <Moon className={`w-3.5 h-3.5 transition-opacity duration-300 ${theme === "dark" ? "opacity-0" : "text-slate-400 dark:text-slate-600 opacity-40"}`} />
+            </div>
+
+            {/* Active sliding thumb */}
             <div
-              className={`w-6 h-6 rounded-full bg-gradient-to-r from-cyan-400 to-teal-400 shadow-[0_0_12px_rgba(34,211,238,0.6)] flex items-center justify-center text-slate-950 transition-transform duration-300 ${
+              className={`w-6 h-6 rounded-full bg-gradient-to-r from-cyan-400 to-teal-400 shadow-[0_0_12px_rgba(34,211,238,0.6)] flex items-center justify-center text-slate-950 transition-transform duration-300 relative z-10 ${
                 theme === "dark" ? "translate-x-8" : "translate-x-0"
               }`}
             >
@@ -67,10 +74,6 @@ export function TopBar() {
               ) : (
                 <Sun className="w-3.5 h-3.5 text-slate-950 fill-current" />
               )}
-            </div>
-            <div className="absolute inset-0 px-2 flex items-center justify-between pointer-events-none text-[var(--foreground-muted)]">
-              <Sun className="w-3.5 h-3.5" />
-              <Moon className="w-3.5 h-3.5" />
             </div>
           </button>
         </div>

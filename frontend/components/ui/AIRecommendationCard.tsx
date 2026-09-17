@@ -47,7 +47,7 @@ export function AIRecommendationCard({ recommendation, className = "" }: AIRecom
           <div>
             <h3 className="text-xl font-bold tracking-tight" style={{ color: "var(--color-text-primary)" }}>AI Prescriptive Recommendation</h3>
             <p className="text-xs font-semibold" style={{ color: "var(--color-text-muted)" }}>
-              Powered by Micraft Signal Classifier • {recommendation.targetCompany || "Apex Precision Dynamics"}
+              Powered by Micraft Signal Classifier • {recommendation.targetCompany || "Lead Analysis"}
             </p>
           </div>
         </div>

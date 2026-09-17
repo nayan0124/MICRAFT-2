@@ -1,12 +1,12 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { ProtectedRoute } from "@/components/shell/ProtectedRoute";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { ClayButton } from "@/components/ui/ClayButton";
 import { AnimatedSearchBar } from "@/components/ui/AnimatedSearchBar";
-import { MOCK_REVIEW_ITEMS } from "@/lib/mockData";
+import { api } from "@/lib/api";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FileCheck2,
@@ -19,12 +19,82 @@ import {
   ShieldCheck,
   ArrowRight,
   CheckCircle2,
+  RefreshCw,
+  Layers,
 } from "lucide-react";
 
+export interface ReviewItem {
+  id: string;
+  companyId: number;
+  companyName: string;
+  type: "Duplicates" | "Needs Review" | "Unverified Contacts";
+  confidence: string;
+  collectedDate: string;
+  sourceName: string;
+  sourceUrl: string;
+  existingRecordName: string;
+  existingLeadId: string;
+}
+
 export default function ReviewQueuePage() {
-  const [items, setItems] = useState(MOCK_REVIEW_ITEMS);
-  const [activeTab, setActiveTab] = useState<"Duplicates" | "Needs Review" | "Unverified Contacts">("Duplicates");
+  const [items, setItems] = useState<ReviewItem[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"Duplicates" | "Needs Review" | "Unverified Contacts">("Needs Review");
   const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    async function fetchReviewItems() {
+      setIsLoading(true);
+      try {
+        const res = await api.getCompanies({ limit: 50 });
+        const list = Array.isArray(res) ? res : (res as any)?.companies || [];
+        const detected: ReviewItem[] = [];
+
+        list.forEach((c: any) => {
+          const isCold = c.lead_priority === "COLD" || (c.opportunity_confidence && c.opportunity_confidence < 0.75);
+          const hasContacts = c.contacts && c.contacts.length > 0;
+
+          if (isCold) {
+            detected.push({
+              id: `rev-cold-${c.id}`,
+              companyId: c.id,
+              companyName: c.name,
+              type: "Needs Review",
+              confidence: `${Math.round((c.opportunity_confidence || 0.6) * 100)}% Intent Certainty`,
+              collectedDate: c.created_at ? new Date(c.created_at).toLocaleDateString() : "Recent",
+              sourceName: c.source || "Corporate Web Registry",
+              sourceUrl: c.source_url || c.website || "https://micraft.solutions",
+              existingRecordName: `${c.industry} Target (${c.city || "Industrial Hub"})`,
+              existingLeadId: c.lead_id || String(c.id),
+            });
+          }
+
+          if (!hasContacts) {
+            detected.push({
+              id: `rev-contact-${c.id}`,
+              companyId: c.id,
+              companyName: c.name,
+              type: "Unverified Contacts",
+              confidence: "Awaiting Corporate Desk Verification",
+              collectedDate: c.created_at ? new Date(c.created_at).toLocaleDateString() : "Recent",
+              sourceName: c.source || "Public Directory",
+              sourceUrl: c.source_url || c.website || "https://micraft.solutions",
+              existingRecordName: `${c.name} · Verified Entity`,
+              existingLeadId: c.lead_id || String(c.id),
+            });
+          }
+        });
+
+        setItems(detected);
+      } catch (err) {
+        console.error("Failed to load review queue:", err);
+        setItems([]);
+      } finally {
+        setIsLoading(false);
+      }
+    }
+    fetchReviewItems();
+  }, []);
 
   const handleResolve = (id: string) => {
     setItems((prev) => prev.filter((i) => i.id !== id));
@@ -46,29 +116,29 @@ export default function ReviewQueuePage() {
 
   return (
     <ProtectedRoute>
-      <div className="max-w-5xl mx-auto space-y-8 px-6 py-8">
+      <div className="max-w-5xl mx-auto space-y-8 px-6 py-8 font-sans">
         {/* Header */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-2">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans text-[#8B949E] bg-[#161A22] border border-white/10">
-              <FileCheck2 className="w-3.5 h-3.5 text-[#FF7B72]" />
-              <span>Data Governance & Evidence Audit</span>
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-sans text-cyan-600 dark:text-cyan-400 bg-cyan-500/10 border border-cyan-500/30">
+              <FileCheck2 className="w-3.5 h-3.5 text-cyan-500" />
+              <span>Data Governance &amp; Evidence Audit — Module 10</span>
             </div>
-            <h1 className="font-serif text-4xl sm:text-5xl font-normal tracking-tight text-white">
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[var(--foreground)]">
               Data Review Queue
             </h1>
-            <p className="font-sans text-sm text-[#8B949E]">
-              Verify incoming B2B lead records, resolve duplicate entries, and validate public source evidence.
+            <p className="text-xs sm:text-sm text-[var(--foreground-secondary)]">
+              Verify incoming B2B lead records, inspect confidence margins, and validate public corporate evidence.
             </p>
           </div>
 
-          <div className="px-4 py-2 rounded-full text-xs font-sans bg-[#161A22] text-white border border-white/12 shrink-0">
-            Pending Action: <strong>{items.length} items</strong>
+          <div className="px-4 py-2 rounded-full text-xs bg-[var(--surface-elevated)] text-[var(--foreground)] border border-[var(--border-subtle)] shrink-0">
+            Pending Action: <strong className="text-cyan-500">{items.length} items</strong>
           </div>
         </div>
 
         {/* Animated Search Bar & Tabs */}
-        <GlassCard variant="neutral" interactive={false} className="p-6 space-y-4">
+        <GlassCard className="p-6 space-y-4">
           <AnimatedSearchBar
             value={searchQuery}
             onChange={setSearchQuery}
@@ -76,11 +146,11 @@ export default function ReviewQueuePage() {
             resultCount={filteredItems.length}
           />
 
-          <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-2 border-t border-white/12">
+          <div className="flex items-center gap-2 overflow-x-auto pb-1 pt-2 border-t border-[var(--border-subtle)]">
             {[
-              { id: "Duplicates", label: "Duplicate Records", icon: Copy },
               { id: "Needs Review", label: "Needs Manual Review", icon: AlertTriangle },
               { id: "Unverified Contacts", label: "Unverified Contacts", icon: UserX },
+              { id: "Duplicates", label: "Duplicate Records", icon: Copy },
             ].map((tab) => {
               const Icon = tab.icon;
               const count = items.filter((i) => i.type === tab.id).length;
@@ -89,15 +159,15 @@ export default function ReviewQueuePage() {
                 <button
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id as any)}
-                  className={`px-3.5 py-1.5 rounded-full text-xs font-sans flex items-center gap-1.5 cursor-pointer transition-colors ${
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
                     isActive
-                      ? "bg-[#FF7B72] text-white font-bold"
-                      : "bg-[#161A22] text-[#8B949E] border border-white/10 hover:text-white hover:bg-[#1E232B]"
+                      ? "bg-cyan-500 text-slate-950 font-bold shadow-sm"
+                      : "bg-[var(--surface-elevated)] text-[var(--foreground-secondary)] border border-[var(--border-subtle)] hover:text-[var(--foreground)]"
                   }`}
                 >
                   <Icon className="w-3.5 h-3.5" />
                   <span>{tab.label}</span>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] bg-[#1E232B] text-white">
+                  <span className={`px-2 py-0.5 rounded-full text-[10px] ${isActive ? "bg-slate-950/20 text-slate-950" : "bg-[var(--card)] text-[var(--foreground)]"}`}>
                     {count}
                   </span>
                 </button>
@@ -107,73 +177,87 @@ export default function ReviewQueuePage() {
         </GlassCard>
 
         {/* Queue Items */}
-        {filteredItems.length === 0 ? (
-          <GlassCard variant="neutral" interactive={false} className="p-12 text-center space-y-3">
-            <CheckCircle2 className="w-12 h-12 mx-auto text-[#56D364]" />
-            <h3 className="font-serif text-lg font-normal text-white">
+        {isLoading ? (
+          <div className="p-12 text-center text-[var(--foreground-secondary)] flex flex-col items-center gap-3 glass-panel">
+            <RefreshCw className="w-6 h-6 text-cyan-500 animate-spin" />
+            <span>Auditing database records for governance verification...</span>
+          </div>
+        ) : filteredItems.length === 0 ? (
+          <GlassCard className="p-12 text-center space-y-3">
+            <CheckCircle2 className="w-12 h-12 mx-auto text-emerald-500" />
+            <h3 className="text-lg font-bold text-[var(--foreground)]">
               Review Queue Clean!
             </h3>
-            <p className="font-sans text-xs text-[#8B949E]">
-              No pending records requiring review in this category. All incoming B2B data is verified.
+            <p className="text-xs text-[var(--foreground-secondary)] max-w-md mx-auto">
+              No pending records requiring review in this category. All incoming B2B company data is verified and compliant.
             </p>
+            <div className="pt-2">
+              <Link href="/database">
+                <ClayButton variant="ghost" size="sm">
+                  <Layers className="w-4 h-4 mr-1.5" />
+                  <span>Browse Unified Database</span>
+                </ClayButton>
+              </Link>
+            </div>
           </GlassCard>
         ) : (
           <div className="space-y-4">
             {filteredItems.map((item) => (
               <GlassCard
                 key={item.id}
-                variant="neutral"
-                interactive
                 className="p-6 space-y-4"
               >
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-white/12 font-sans">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-[var(--border-subtle)] text-xs">
                   <div className="flex items-center gap-2">
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-medium bg-[#1E232B] text-white border border-white/10">
+                    <span className="px-2.5 py-0.5 rounded-full text-[10px] uppercase font-bold bg-amber-500/10 text-amber-500 border border-amber-500/30">
                       {item.type}
                     </span>
-                    <span className="text-xs font-medium text-white">{item.confidence}</span>
+                    <span className="font-semibold text-[var(--foreground)]">{item.confidence}</span>
                   </div>
-                  <div className="text-[11px] text-[#8B949E]">Collected on {item.collectedDate}</div>
+                  <div className="text-[11px] text-[var(--foreground-secondary)]">Collected: {item.collectedDate}</div>
                 </div>
 
                 {/* Side by Side Record Comparison */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs font-sans">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
                   {/* Incoming Record */}
-                  <div className="p-4 rounded-[16px] space-y-2 bg-[#161A22] border border-white/12">
-                    <div className="text-[10px] text-[#8B949E] uppercase tracking-wider">
-                      Incoming New Lead Record:
+                  <div className="p-4 rounded-xl space-y-1.5 bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
+                    <div className="text-[10px] text-[var(--foreground-secondary)] uppercase tracking-wider font-bold">
+                      Target Company Entity:
                     </div>
-                    <div className="font-medium text-sm text-white">{item.companyName}</div>
-                    <p className="text-[11px] text-[#8B949E]">
-                      Imported via public Web/Registry discovery scanner.
+                    <div className="font-bold text-sm text-[var(--foreground)]">{item.companyName}</div>
+                    <p className="text-[11px] text-[var(--foreground-secondary)]">
+                      Sourced via verified public registry directory scan.
                     </p>
                   </div>
 
-                  {/* Existing Database Record */}
-                  <div className="p-4 rounded-[16px] space-y-2 bg-[#1E232B] border border-white/12">
-                    <div className="text-[10px] text-[#8B949E] uppercase tracking-wider">
-                      Existing Database Match:
+                  {/* Operational Context */}
+                  <div className="p-4 rounded-xl space-y-1.5 bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
+                    <div className="text-[10px] text-[var(--foreground-secondary)] uppercase tracking-wider font-bold">
+                      Database Identification:
                     </div>
-                    <div className="font-medium text-sm text-white">{item.existingRecordName}</div>
-                    <Link href={`/lead/${item.existingLeadId}`} className="text-[11px] hover:underline inline-flex items-center gap-1 text-[#FF7B72] font-medium">
-                      <span>Inspect Existing Record</span>
+                    <div className="font-bold text-sm text-[var(--foreground)]">{item.existingRecordName}</div>
+                    <Link
+                      href={`/company/${item.companyId}`}
+                      className="text-[11px] text-cyan-600 dark:text-cyan-400 hover:underline inline-flex items-center gap-1 font-semibold"
+                    >
+                      <span>Inspect Deep Intelligence Dossier</span>
                       <ArrowRight className="w-3 h-3" />
                     </Link>
                   </div>
                 </div>
 
                 {/* Source Evidence Card */}
-                <div className="p-3.5 rounded-[16px] flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-sans bg-[#161A22] border border-white/12">
-                  <div className="flex items-center gap-2 text-white">
-                    <ShieldCheck className="w-4 h-4 shrink-0 text-[#56D364]" />
-                    <span className="font-medium">{item.sourceName}</span>
+                <div className="p-3.5 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs bg-[var(--surface-elevated)] border border-[var(--border-subtle)]">
+                  <div className="flex items-center gap-2 text-[var(--foreground)]">
+                    <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-500" />
+                    <span className="font-semibold">{item.sourceName}</span>
                     <a
                       href={item.sourceUrl}
                       target="_blank"
                       rel="noreferrer"
-                      className="hover:underline flex items-center gap-1 text-[#777b86]"
+                      className="hover:underline flex items-center gap-1 text-[var(--foreground-secondary)]"
                     >
-                      <span className="line-clamp-1">{item.sourceUrl}</span>
+                      <span className="line-clamp-1 max-w-xs">{item.sourceUrl}</span>
                       <ExternalLink className="w-3 h-3 shrink-0" />
                     </a>
                   </div>
@@ -181,13 +265,13 @@ export default function ReviewQueuePage() {
                   {/* Actions */}
                   <div className="flex items-center gap-2 shrink-0">
                     <ClayButton variant="ghost" size="sm" onClick={() => handleResolve(item.id)}>
-                      <X className="w-3.5 h-3.5" />
-                      <span>Reject</span>
+                      <X className="w-3.5 h-3.5 mr-1" />
+                      <span>Dismiss</span>
                     </ClayButton>
 
                     <ClayButton variant="primary" size="sm" onClick={() => handleResolve(item.id)}>
-                      <GitMerge className="w-3.5 h-3.5" />
-                      <span>Merge Records</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 mr-1" />
+                      <span>Verify &amp; Keep</span>
                     </ClayButton>
                   </div>
                 </div>
