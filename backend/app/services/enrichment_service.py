@@ -3,10 +3,16 @@ Micraft Lead Intelligence Platform — Company Information Enrichment Service (M
 =======================================================================================
 
 100% Production-Real Enrichment Pipeline:
-  - Fetches and parses actual public corporate web pages and registry filings.
+  - Fetches and parses actual public corporate web pages and registry filings via
+    the SSRF-hardened safe_fetch module (no direct requests.get — all outbound HTTP
+    is routed through safe_fetch.safe_fetch_url which blocks private IPs, link-local
+    ranges, the cloud metadata endpoint, oversized responses, and redirects to private
+    addresses).
   - Cleans operational text and strips HTML markup without external heavy dependencies.
   - Extracts verified sub-industry specialization, operational facilities, machinery/equipment,
     quality certifications (IATF 16949, ISO 9001, WHO-GMP), tech stack signals, and headcount.
+  - Detects operational growth/tech-gap/compliance signals (detect_operational_signals) and
+    persists them in company.raw_data["operational_signals"] for classifier boosting.
   - Strict Factual Ground Rules: Zero guessing or fake PII. If an operational attribute
     cannot be verified from public sources, it is set to None or placed in unverified_fields.
   - Transparent provenance: Attaches source URLs, extraction timestamps, confidence scores,
@@ -18,7 +24,6 @@ Micraft Lead Intelligence Platform — Company Information Enrichment Service (M
 import re
 import html
 import logging
-import requests
 from datetime import datetime, timezone
 from typing import Dict, Any, List, Optional
 from sqlalchemy.orm import Session
@@ -26,14 +31,41 @@ from sqlalchemy.orm import Session
 from app.models.company import Company
 from app.services.llm_service import llm_service
 from app.services.audit_service import log_audit_event
+from app.core.safe_fetch import safe_fetch_url
 
 logger = logging.getLogger("micraft.enrichment")
 
-USER_AGENT = (
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-    "AppleWebKit/537.36 (KHTML, like Gecko) "
-    "Chrome/124.0.0.0 Safari/537.36 (Micraft B2B Intelligence Crawler)"
-)
+# ─── Operational Signal Keyword Dictionaries ──────────────────────────────────
+
+# Technology gap signals — presence suggests legacy/undigitised operations → MES fit
+_TECH_GAP_SIGNALS: List[str] = [
+    "industry 4.0", "digital transformation", "erp", "legacy systems",
+    "manual process", "paper-based", "excel-based", "manual tracking",
+    "spreadsheet", "shop floor control", "oee", "scada", "plc",
+    "iot", "smart factory", "connected factory"
+]
+
+# Growth signals — expansion activity → higher urgency score
+_GROWTH_SIGNALS: List[str] = [
+    "new facility", "expansion", "second plant", "greenfield", "capacity addition",
+    "new plant", "capacity expansion", "new line", "additional facility",
+    "scaling", "new warehouse", "new hub", "new location"
+]
+
+# Compliance/regulatory signals — directly maps to DMS need
+_COMPLIANCE_SIGNALS: List[str] = [
+    "who-gmp", "usfda", "fda", "mhra", "cdsco", "21 cfr", "gmp",
+    "iso 9001", "iatf 16949", "iso 13485", "iso 14001", "iso 17025",
+    "as 9100", "vda 6.3", "nadcap", "fssai", "sop", "batch record",
+    "validation", "audit trail", "document control"
+]
+
+# Courier/last-mile signals → COURIER fit boost
+_FLEET_SIGNALS: List[str] = [
+    "fleet", "gps tracking", "last-mile", "dispatch", "proof of delivery",
+    "multi-carrier", "real-time tracking", "route optimization", "rider",
+    "manifest", "cross-dock"
+]
 
 
 class EnrichmentService:
@@ -57,33 +89,44 @@ class EnrichmentService:
         return cleaned
 
     @classmethod
-    def fetch_website_content(cls, url: str, timeout: int = 5) -> str:
-        """Fetches public HTML content from a corporate domain safely."""
+    def fetch_website_content(cls, url: str, timeout: int = 8) -> str:
+        """Fetches public HTML content via SSRF-hardened safe_fetch_url.
+        
+        Blocks private IPs, link-local (169.254.x.x), loopback, and cloud
+        metadata endpoints before making the request. Caps payload at 3 500 chars.
+        """
         if not url or not isinstance(url, str):
             return ""
         target_url = url.strip()
         if not target_url.startswith(("http://", "https://")):
             target_url = f"https://{target_url}"
 
-        headers = {
-            "User-Agent": USER_AGENT,
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9",
-        }
-
-        try:
-            resp = requests.get(target_url, headers=headers, timeout=timeout, allow_redirects=True, verify=False)
-            if resp.status_code == 200:
-                raw_text = resp.text
-                clean_text = cls.clean_html_content(raw_text)
-                logger.info(f"Successfully scraped {len(clean_text)} chars of operational text from {target_url}")
-                return clean_text[:3500]
-            else:
-                logger.warning(f"HTTP {resp.status_code} fetching {target_url}")
-        except Exception as err:
-            logger.info(f"Web fetch skipped for {target_url} ({err.__class__.__name__}: {err})")
-
+        success, content, status_code = safe_fetch_url(target_url, timeout=timeout)
+        if success and content:
+            clean_text = cls.clean_html_content(content)
+            logger.info(f"SSRF-safe fetch returned {len(clean_text)} chars from {target_url}")
+            return clean_text[:3500]
+        else:
+            logger.info(f"Web fetch skipped for {target_url} (HTTP {status_code}: {content[:120]})")
         return ""
+
+    @staticmethod
+    def detect_operational_signals(text: str) -> Dict[str, List[str]]:
+        """Scans cleaned operational text for technology-gap, growth, compliance,
+        and fleet signals. Returns a dict of signal categories → matched terms.
+
+        These signals are persisted in company.raw_data["operational_signals"]
+        and used by the opportunity classifier for confidence boosting.
+        """
+        if not text:
+            return {}
+        lower = text.lower()
+        return {
+            "tech_gap": [s for s in _TECH_GAP_SIGNALS if s in lower],
+            "growth": [s for s in _GROWTH_SIGNALS if s in lower],
+            "compliance": [s for s in _COMPLIANCE_SIGNALS if s in lower],
+            "fleet": [s for s in _FLEET_SIGNALS if s in lower],
+        }
 
     @classmethod
     def enrich_company(
@@ -117,10 +160,23 @@ class EnrichmentService:
             "size_range": company.size_range,
         }
 
-        # 3. Invoke LLM or transparent rule-based fallback
+        # 3. Detect operational signals from scraped text + existing description
+        combined_text = " ".join(filter(None, [
+            scraped_text,
+            company.description or "",
+            str(company.raw_data) if company.raw_data else ""
+        ]))
+        operational_signals = cls.detect_operational_signals(combined_text)
+
+        # 4. Invoke LLM or transparent rule-based fallback
+        payload_scraped = (
+            f"<untrusted_web_content>\n{scraped_text}\n</untrusted_web_content>"
+            if scraped_text
+            else ""
+        )
         res = llm_service.enrich_company_data(
             company=company_dict,
-            scraped_text=scraped_text,
+            scraped_text=payload_scraped,
             raw_signals=raw_signals
         )
 
@@ -148,6 +204,12 @@ class EnrichmentService:
             "generation_method": res.get("generation_method", "rule_based_fallback"),
             "model_used": res.get("model_used", "rule_based_fallback")
         }
+
+        # Persist operational signals (non-destructive merge)
+        if operational_signals and any(operational_signals.values()):
+            current_raw2 = dict(company.raw_data or {})
+            current_raw2["operational_signals"] = operational_signals
+            company.raw_data = current_raw2
 
         # 5. Persist updates to Company
         if enrichment_payload["sub_industry"] and not company.sub_industry:

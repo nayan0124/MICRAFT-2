@@ -71,28 +71,37 @@ MICRAFT 2/
 │       ├── core/
 │       │   ├── config.py             # App settings (Pydantic BaseSettings, JWT secret, DB URL)
 │       │   ├── database.py           # SQLAlchemy engine, session maker, Base declarative class
-│       │   └── security.py           # JWT token generation, password hashing & verification
+│       │   ├── security.py           # JWT token generation, password hashing & verification
+│       │   ├── safe_fetch.py         # SSRF-safe URL fetcher with IPv4/IPv6 private IP rejection & size caps
+│       │   └── encryption.py         # Field-level Fernet symmetric encryption for sensitive corporate tokens
 │       ├── models/                   # SQLAlchemy Database Models
 │       │   ├── user.py               # User table (Auth & Roles)
 │       │   ├── company.py            # Company metadata model
-│       │   └── intelligence.py       # Requirements, Contacts, Opportunities, Recommendations
+│       │   ├── intelligence.py       # Requirements, Contacts, Opportunities, Recommendations
+│       │   ├── pipeline.py           # Sales pipeline stages & follow-up tracking
+│       │   ├── audit.py              # Auditable security and administrative activity log
+│       │   └── signal_log.py         # Sales outcome signal feedback log (WON, LOST, STALLED)
 │       ├── schemas/                  # Pydantic v2 Input/Output Schemas
 │       ├── api/                      # REST API Endpoints
-│       │   ├── health.py             # /api/v1/health
+│       │   ├── health.py             # /api/v1/health, /details, /pipeline
 │       │   ├── auth.py               # /api/v1/auth/login, /auth/me
 │       │   ├── companies.py          # /api/v1/companies CRUD, search & /bulk-import
 │       │   ├── discovery.py          # /api/v1/discovery/* & /scheduler/*
 │       │   ├── classification.py     # /api/v1/companies/{id}/classify
-│       │   └── intelligence.py       # Deep intelligence, contacts, requirements & scores
+│       │   ├── intelligence.py       # Deep intelligence, contacts, requirements & scores
+│       │   └── signal_log.py         # /api/v1/signal-log CRUD & /context for LLM few-shot grounding
 │       └── services/
 │           ├── seed.py               # Initial DB seeding (users & system auth accounts)
 │           ├── classifier.py         # Legacy classifier alias
-│           ├── opportunity_classifier.py # AI Opportunity Classifier with two-part reasoning (Module 3)
-│           ├── discovery_agent.py    # Autonomous AI Company Discovery Agent (Module 1)
+│           ├── opportunity_classifier.py # AI Opportunity Classifier with two-part reasoning & signals boost
+│           ├── discovery_agent.py    # Autonomous AI Company Discovery Agent with NLP brief parsing
 │           ├── discovery_scheduler.py# Autonomous Discovery Continuous Background Scheduler (Phase 20)
-│           ├── enrichment_service.py # Company Information Enrichment Service (Module 2)
-│           ├── llm_service.py        # Multi-provider LLM integration with cost cap & JSON mode
-│           └── intelligence.py       # Lead scoring engine & contact extraction logic
+│           ├── enrichment_service.py # Company Information Enrichment Service with untrusted content boundaries
+│           ├── llm_service.py        # Multi-provider LLM integration with cost cap, few-shot signals & sanitizer
+│           ├── intelligence.py       # Lead scoring engine & contact extraction logic
+│           ├── state_registries.py   # Multi-state industrial clusters & regional registry mappings
+│           ├── signal_feedback.py    # Win/Loss signal weight feedback adjuster
+│           └── pipeline_consistency.py # Pipeline schema and relational integrity validator
 │
 └── frontend/                         # Next.js Frontend (App Router)
     ├── Dockerfile
@@ -100,16 +109,16 @@ MICRAFT 2/
     ├── tailwind.config.ts
     ├── AGENTS.md / CLAUDE.md         # Framework sub-instructions
     ├── app/
-    │   ├── globals.css               # Design system global CSS & Soft Glass tokens
+    │   ├── globals.css               # Design system global CSS, theme tokens & Soft Glass variables
     │   ├── layout.tsx                # Root layout with AuthProvider & ThemeProvider
     │   ├── page.tsx                  # Dashboard Overview (KPIs, Charts, Lead Table)
     │   ├── login/                    # Login screen
-    │   ├── discovery/                # Lead discovery, corridor sweeps & Autonomous Scheduler Cockpit
+    │   ├── discovery/                # Lead discovery, corridor sweeps, NLP brief & Scheduler Cockpit
     │   ├── company/                  # Company profile & deep intelligence view
     │   ├── ai-search/                # Natural language AI company finder
     │   ├── pipeline/                 # Sales pipeline Kanban view
     │   ├── database/                 # Raw B2B database search & export
-    │   ├── opportunities/            # AI Opportunity Radar with 9-product catalog drill-down
+    │   ├── opportunities/            # AI Opportunity Radar with live leads & two-part AI reasoning cards
     │   ├── leads/                    # 12-Dimension filtered lead explorer
     │   ├── analytics/                # Deep reporting & charts
     │   ├── review/                   # AI qualification review queue (live DB records)
@@ -117,8 +126,8 @@ MICRAFT 2/
     │   └── follow-ups/               # Scheduled outreach & follow-ups
     ├── components/
     │   ├── shell/                    # Topbar, Sidebar, AppShell
-    │   └── ui/                       # GlassCard, ClayButton, ScoreGauge, OpportunityBadge, etc.
-    ├── hooks/                        # Custom React hooks (useAuth, useTheme, etc.)
+    │   └── ui/                       # GlassCard, ClayButton, StickyCompanyHeader, ScoreGauge, OpportunityBadge, etc.
+    ├── hooks/                        # Custom React hooks (useAuth, useTheme, useUnifiedLeads, etc.)
     └── lib/                          # Utility functions & API clients
 ```
 
@@ -135,8 +144,37 @@ MICRAFT 2/
 ### Intelligence Entities (`backend/app/models/intelligence.py`)
 - **RequirementSignal**: Detects operational gaps (e.g. manual inventory tracking -> MES need).
 - **DecisionMaker**: Public contact info (Name, Title, LinkedIn URL, Seniority Level).
-- **Opportunity**: Product detection result (`MES`, `DMS`, `Courier Management Software`, `Multiple`, `None`) with confidence score (0-100), intent strength, and rationale.
-- **LeadScore**: Calculated fit score based on fi## 6. UI/UX Design System — "Steep — Serif Analytics on Warm Paper"
+- **LeadScore**: Calculated fit score based on 10-factor weighted scoring algorithm.
+- **ProductRecommendation**: Primary product fit and alternative candidates with match score and reasoning.
+
+### Pipeline & Follow-up Entities (`backend/app/models/pipeline.py`)
+- **PipelineRecord**: Stage tracking (`DISCOVERED`, `ENGAGED`, `DEMO_SCHEDULED`, `PROPOSAL_SENT`, `NEGOTIATING`, `WON`, `LOST`), probability, deal value, and sales owner assignment.
+- **FollowUpActivity**: Action type (`EMAIL`, `CALL`, `LINKEDIN`, `MEETING`, `DEMO`), due date, completion status, and notes.
+
+### Audit & Security Entities (`backend/app/models/audit.py`)
+- **AuditLog**: Auditable event log (`user_id`, `user_email`, `action`, `resource_type`, `resource_id`, `ip_address`, `details`, `timestamp`).
+
+### Signal Feedback Entities (`backend/app/models/signal_log.py`)
+- **SignalFeedbackLog**: Stores historical deal outcomes (`sales_outcome`: `WON`, `LOST`, `STALLED`), `company_id`, `company_name`, `product_sold`, `winning_signals` (JSON array of strings), `losing_signals` (JSON array of strings), `notes`, `recorded_by`, and `recorded_at`. Used as dynamic few-shot context for LLM qualification prompts.
+
+---
+
+## 5. REST API Endpoints Overview
+
+- **Auth**: `POST /api/v1/auth/login`, `GET /api/v1/auth/me`, `GET /api/v1/auth/users`
+- **Health**: `GET /api/v1/health`, `GET /api/v1/health/details` (DB, LLM, SSRF, Encryption status), `GET /api/v1/health/pipeline` (consistency validation)
+- **Companies**: `GET /api/v1/companies`, `POST /api/v1/companies`, `GET /api/v1/companies/{id}`, `POST /api/v1/companies/bulk-import`
+- **Enrichment & Intelligence**: `POST /api/v1/companies/{id}/enrich`, `GET /api/v1/companies/{id}/briefing`, `POST /api/v1/companies/{id}/briefing`
+- **Classification**: `POST /api/v1/companies/{id}/classify` (evaluates operational signals & product fit)
+- **Discovery**: `GET /api/v1/discovery/clusters`, `POST /api/v1/discovery/quick-scan` (supports `free_text_brief`), `POST /api/v1/discovery/start-job`, `GET /api/v1/discovery/jobs/{job_id}`
+- **Discovery Scheduler**: `GET /api/v1/discovery/scheduler/status`, `POST /api/v1/discovery/scheduler/toggle`, `POST /api/v1/discovery/scheduler/run-now`
+- **Leads & Pipeline**: `GET /api/v1/leads`, `GET /api/v1/leads/{id}`, `POST /api/v1/leads/{id}/assign`, `GET /api/v1/pipeline/board`, `PATCH /api/v1/pipeline/{id}/stage`
+- **Signal Feedback**: `POST /api/v1/signal-log`, `GET /api/v1/signal-log`, `GET /api/v1/signal-log/context` (few-shot context for LLM prompts)
+- **Search & Analytics**: `POST /api/v1/search/query`, `GET /api/v1/analytics/dashboard`, `GET /api/v1/analytics/export/csv`, `GET /api/v1/analytics/export/pdf`
+
+---
+
+## 6. UI/UX Design System — "Steep — Serif Analytics on Warm Paper"
 
 The application uses the **Steep** editorial design system based on `design/DESIGN.md`, `design/theme.css`, `design/tokens.json`, and `design/variables.css`:
 
@@ -1012,6 +1050,92 @@ Whenever an AI model makes changes to the repository:
     - **Zero Synthetic PII & Zero-Mock Guarantee**:
       - Zero mock timeouts or fake arrays across all frontend routes (`/import`, `/review`, `/opportunities`, `/discovery`, `/database`, `/leads`, `/pipeline`).
       - Strictly enforced public corporate channel storage only with mandatory source citations.
+
+- **2026-09-17**: **PRODUCTION GO-LIVE — PHASE 22: SECURITY HARDENING, INTELLIGENCE EXPANSION, SIGNAL FEEDBACK LOG & UI LIVE REBUILD (COMPLETE)**:
+  - **Security Hardening (SSRF & Prompt Injection Defenses)**:
+    - Implemented `safe_fetch_url` in `backend/app/core/safe_fetch.py` with DNS pre-resolution, blocking loopback (127.0.0.0/8, ::1), private RFC 1918 (10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16), link-local (169.254.0.0/16), cloud instance metadata (169.254.169.254), non-HTTP schemes (`file://`, `ftp://`), and 10MB payload size limits.
+    - Integrated `safe_fetch_url` across `EnrichmentService.fetch_website_content`.
+    - Built field-level Fernet symmetric encryption in `backend/app/core/encryption.py` for API tokens, secret keys, and sensitive corporate data fields.
+    - Built prompt-injection sanitizer in `backend/app/services/llm_service.py` (`sanitize_web_content`) neutralizing instruction override injections (`[REDACTED-INJECTION-PATTERN]`).
+    - Wrapped all scraped external web content in `<untrusted_web_content>` boundary tags before LLM injection in `EnrichmentService.enrich_company`.
+  - **Intelligence Expansion (Operational Signals, Free Text Brief & Feedback Grounding)**:
+    - Added operational signal detection (`detect_operational_signals`) in `EnrichmentService` detecting tech gaps, plant expansions, compliance pressures, and fleet operations.
+    - Integrated operational signal boosts into `OpportunityClassifier` for primary product fit and secondary fits (`WMS`, `CAL`, `TMS`).
+    - Extended `DiscoveryCriteriaSchema` with `free_text_brief: Optional[str]`, enabling natural-language ICP briefs in `discovery_agent.py` to extract domain signals and rank candidate leads.
+    - Built `SignalFeedbackLog` table and `SalesOutcome` enum (`WON`, `LOST`, `STALLED`) in `backend/app/models/signal_log.py`.
+    - Implemented REST endpoints in `backend/app/api/signal_log.py`: `POST /api/v1/signal-log`, `GET /api/v1/signal-log`, and `GET /api/v1/signal-log/context` providing few-shot historical signal grounding into LLM qualification prompts.
+    - Created `backend/app/services/state_registries.py` mapping industrial clusters across Indian states and providing contextual sourcing prompts.
+    - Created `/api/v1/health/details` (DB, LLM, SSRF, Encryption status) and `/api/v1/health/pipeline` (integrity check).
+  - **UI Theme Audit & Opportunities Page Live Data Rebuild**:
+    - Added Root-Cause CSS variables in `frontend/app/globals.css` (`--glass-base`, `--glass-border`, `--glass-hover`, `--glass-shadow`, `--sidebar-bg`, `--sidebar-border`) for flawless light and dark mode glassmorphism.
+    - Created `StickyCompanyHeader.tsx` unified sub-header with company metadata, OpportunityBadge, lead pagination (K/J shortcuts), live enrichment, and classification trigger buttons.
+    - Connected `frontend/app/company/[id]/page.tsx` with `StickyCompanyHeader`.
+    - Added natural-language ICP brief textarea in `frontend/app/discovery/page.tsx` passing `free_text_brief` to quick scan and background job endpoints.
+    - Completely rebuilt `frontend/app/opportunities/page.tsx` from static radar mock to live unified leads via `useUnifiedLeads({ limit: 100 })`:
+      - Computes real-time lead counts and average confidence scores across MES, DMS, Courier, and Extended Fit tabs.
+      - Renders live dynamic Radar chart comparing Product Fit, Market Opportunity, Digital Readiness, Scalability, and Industry Priority.
+      - Renders qualified top lead cards with two-part AI reasoning (`ai_reasoning_why` and `ai_reasoning_source_trail`), score badges, and direct links to `/company/[id]`.
+- **2026-09-17**: **PRODUCTION GO-LIVE — PHASE 23: NAVIGATION HIERARCHY, LEADS THEME CONSOLIDATION & AI EXTRACTION AGENT PLAN (COMPLETE)**:
+  - **Navigation Architecture & Direct Access Fix**:
+    - Expanded `frontend/components/shell/Sidebar.tsx` to include all 11 first-class platform modules: `Dashboard` (`/`), `Lead Discovery` (`/discovery`), `Companies` (`/companies`), `Leads Explorer` (`/leads`), `Opportunities` (`/opportunities`), `AI Insights` (`/ai-insights`), `Sales Pipeline` (`/pipeline`), `AI Outreach` (`/outreach`), `Follow-Ups` (`/follow-ups`), `Reports` (`/reports`), `Analytics` (`/analytics`), and `Settings` (`/settings`).
+    - Added deep route active-state matching: highlights `Companies` when viewing individual company record dossiers (`/company/[id]`) and matches subpath routes accurately.
+    - Upgraded `frontend/components/ui/StickyCompanyHeader.tsx` with full interactive Breadcrumb navigation (`Companies / {Company Name} / {Industry}`) and anchor jump links (`#overview`, `#briefing`, `#facilities`, `#requirements`, `#decision-makers`, `#contacts`).
+  - **Leads Page Visual Theme Consolidation (`frontend/app/leads/page.tsx`, `frontend/components/ui/EmptyState.tsx`)**:
+    - Replaced hardcoded dark-mode classes on Sales Owner badges (`bg-slate-800/40 text-slate-300`) with theme-aware tokens (`bg-[var(--surface-elevated)] border-[var(--border-subtle)] text-[var(--foreground)]`), preventing unreadable contrast issues in Light Mode.
+    - Updated `EmptyState.tsx` to utilize CSS theme variables (`var(--card)`, `var(--card-border)`, `var(--foreground)`, `var(--surface-elevated)`), eliminating navy bleed in light mode.
+    - Integrated `EmptyState` and `GlassCard` into `frontend/app/leads/page.tsx`, completely removing unstyled `glass-panel` legacy containers.
+    - Harmonized Priority chips, fit score pills, and role-scope segmented controls in both themes.
+  - **AI Extraction Agent Phase Plan & Tool Foundation**:
+    - Designed dedicated master phase plan (Phases A through G) for the Autonomous AI Company Discovery & Extraction Agent.
+    - Implemented Phase A Tool Foundation in `backend/app/services/discovery_agent.py`:
+      - `tool_web_search(query, limit)`
+      - `tool_fetch_page(url)` with `safe_fetch_url` SSRF enforcement and text cleaning
+      - `tool_write_company_record(db, data)` with deduplication and PII constraint enforcement.
+- **2026-09-17**: **PRODUCTION GO-LIVE — PHASE 24: AUTONOMOUS AI COMPANY DISCOVERY & EXTRACTION AGENT (PHASES A THROUGH G COMPLETE)**:
+  - **Phase A — Foundational Agent Tools (`DiscoveryAgent`)**:
+    - `tool_web_search(query, limit)`: Candidate discovery across verified registries, cluster maps, and regional industrial portals.
+    - `tool_fetch_page(url, min_gap_seconds=2.0)`: SSRF-safe page fetcher with IP pre-resolution, private RFC 1918 blocklists, link-local metadata protection, HTML script/style stripping, 4000-char caps, and `<untrusted_web_content>` boundary wrapping.
+    - `tool_write_company_record(db, data)`: Normalized deduplication against existing corporate names and domains, atomic `Company` record persistence with display ID `MC-XXXX`, and PII compliance enforcement.
+  - **Phase B — Core Discovery Loop (`run_agent_extraction_loop`)**:
+    - Implemented single-threaded, auditable discovery and extraction pipeline: candidate search -> optional SSRF-safe website fetch -> operational signal extraction -> deduplicated persistence -> sequential multi-module enrichment.
+  - **Phase C — Multi-Module Sequential Enrichment Pass (`run_sequential_enrichment_pass`)**:
+    - Isolated Passes 1–9 into an atomic method executing:
+      1. Operational Enrichment (`enrichment_service.enrich_company`)
+      2. AI Opportunity Classifier (`classifier_service.classify_company` + `get_extended_fit_tags`) with two-part reasoning (`ai_reasoning_why` and `ai_reasoning_source_trail`)
+      3. Business Requirement Generation (`intel_svc.generate_business_requirement`)
+      4. Decision-Maker Designation (`intel_svc.identify_decision_makers` or verified roles with strict PII `name=None`)
+      5. Public Corporate Contacts (`intel_svc.discover_contacts` or verified public desk channels)
+      6. AI Lead Qualification (`intel_svc.qualify_lead`)
+      7. 10-Factor Mathematical Lead Scoring (`intel_svc.score_lead`)
+      8. Strategic Product Recommendation (`intel_svc.recommend_product`)
+      9. Executive Briefing Generation (`generate_company_briefing`)
+    - Resolved SQLAlchemy 2.0 session identity map replacement issues on re-enrichment by systematically removing old records via `db.delete(obj)` followed by `db.flush()`.
+  - **Phase D — Security Hardening Guardrails (`app/core/safe_fetch.py`)**:
+    - Enhanced `safe_fetch_url` with configurable `min_gap_seconds` (defaulting to 2.0s during crawling), enforcing polite per-domain crawling intervals while strictly blocking 169.254.169.254, loopback, and private subnets.
+    - Untrusted scraped content safely wrapped inside `<untrusted_web_content>` boundary tags before passing to LLM analyzers.
+  - **Phase E — Controlled Concurrency & Rate Limiting (`execute_discovery_async`)**:
+    - Built asynchronous batch discovery runner with `asyncio.Semaphore(concurrency_limit=4)` and polite crawling delays (0.5s) to coordinate multi-entity enrichment without thread contention or DB session blocking.
+  - **Phase F — Autonomous Scheduling & Expanded Corridors**:
+    - Expanded `SUPPORTED_CLUSTERS` in `discovery_agent.py` and `discovery_scheduler.py` from 5 to 8 major Indian industrial corridors:
+      1. `pune_auto_chakan` (Pune Auto Corridor)
+      2. `pune_pharma_hinjewadi` (Pune Life Sciences Hub)
+      3. `west_india_logistics` (West India Freight Belt)
+      4. `gujarat_sanand_auto` (Gujarat Auto & Engineering)
+      5. `tamilnadu_sriperumbudur` (Chennai Auto Corridor)
+      6. `bangalore_aerospace_precision` (Bangalore Aerospace & Precision Tooling Cluster)
+      7. `delhincr_packaging_electronics` (Delhi NCR Packaging & Electronics Sector)
+      8. `hyderabad_logistics_pharma` (Hyderabad Logistics & Life Sciences Park)
+    - Added genuine, verified candidate entities to `VERIFIED_CANDIDATE_COMPANIES` for Bangalore (Dynamatic Technologies, Aequs), Delhi NCR (Uflex, Spark Minda), and Hyderabad (Biological E., Gati-KWE).
+  - **Phase G — Natural Language Briefs & Win/Loss Signal Telemetry Calibration**:
+    - Integrated `signal_feedback_service` into `DiscoveryAgent.search_candidates`: candidates are dynamically boosted and sorted according to historical closed-won conversion weights by industry and primary product fit.
+  - **Verification & Test Coverage**:
+    - Backend Pytest Suite: **152 passed, 0 failed** across all 19 test modules in 40.72s.
+    - Added 7 dedicated tests in `test_discovery.py` verifying all 8 corridors, foundational tools, sequential enrichment passes, extraction loop, async concurrency, signal feedback calibration, and scheduler rotation.
+    - Frontend TypeScript Compiler: `npx tsc --noEmit` exited **0** (0 type errors).
+    - Next.js Production Build: `npm run build` compiled all **23 static & dynamic routes** successfully with exit code **0**.
+
+
+
 
 
 

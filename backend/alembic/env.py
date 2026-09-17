@@ -27,6 +27,7 @@ import app.models.pipeline          # noqa: F401
 import app.models.intelligence      # noqa: F401
 import app.models.followup          # noqa: F401
 import app.models.audit             # noqa: F401
+import app.models.signal_log        # noqa: F401
 
 # This is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

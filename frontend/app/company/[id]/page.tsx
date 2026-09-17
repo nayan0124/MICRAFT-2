@@ -20,6 +20,7 @@ import { CompanyBriefingPanel } from "@/components/ui/CompanyBriefingPanel";
 import { useAuth } from "@/lib/AuthContext";
 import { api } from "@/lib/api";
 import { Company } from "@/app/discovery/page";
+import { StickyCompanyHeader } from "@/components/ui/StickyCompanyHeader";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowLeft,
@@ -356,92 +357,18 @@ export default function CompanyDetailPage() {
           </AnimatePresence>
         </div>
 
-        {/* Dedicated Sticky Sub-Header: Back Link + Company Info + Opportunity Badge + Actions */}
-        <div className="sticky top-16 z-20 -mx-4 sm:-mx-6 px-4 sm:px-6 py-2.5 bg-[var(--card)]/90 backdrop-blur-xl border-b border-slate-200 dark:border-white/10 shadow-sm flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <Link
-              href="/leads"
-              prefetch={true}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-cyan-600 dark:hover:text-cyan-400 p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors shrink-0"
-              title="Return to Leads Database"
-            >
-              <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Back to Leads</span>
-            </Link>
-
-            <div className="h-4 w-px bg-slate-200 dark:bg-white/10 shrink-0" />
-
-            <div className="flex items-center gap-2 min-w-0">
-              <span className="font-extrabold text-sm text-[var(--foreground)] truncate">{company.name}</span>
-              <span className="text-[11px] text-[var(--foreground-muted)] font-semibold hidden md:inline truncate">
-                • {company.industry}
-              </span>
-            </div>
-
-            <OpportunityBadge opportunity={company.product_opportunity} confidence={company.opportunity_confidence} size="sm" />
-          </div>
-
-          <div className="flex items-center gap-2.5 shrink-0">
-            {/* Quick Lead Paging Controls */}
-            <div className="flex items-center gap-0.5 text-xs text-[var(--foreground-muted)]">
-              <button
-                onClick={() => companyId > 1 && router.push(`/company/${companyId - 1}`)}
-                disabled={companyId <= 1}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                title="Previous Lead (Shortcut: K)"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                onClick={() => router.push(`/company/${companyId + 1}`)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-white/10 transition-colors"
-                title="Next Lead (Shortcut: J)"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-            </div>
-
-            {/* Module 2: Enrich Data Action */}
-            <ClayButton
-              variant="secondary"
-              size="sm"
-              onClick={handleEnrich}
-              disabled={isEnriching || isClassifying}
-            >
-              {isEnriching ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin text-teal-500" />
-                  <span>Enriching...</span>
-                </>
-              ) : (
-                <>
-                  <Factory className="w-3.5 h-3.5 text-teal-600 dark:text-teal-400" />
-                  <span>Enrich Data</span>
-                </>
-              )}
-            </ClayButton>
-
-            {/* Run AI Pipeline Action */}
-            <ClayButton
-              variant="primary"
-              size="sm"
-              onClick={handleRunAI}
-              disabled={isClassifying || isEnriching}
-            >
-              {isClassifying ? (
-                <>
-                  <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                  <span>Analyzing...</span>
-                </>
-              ) : (
-                <>
-                  <Sparkles className="w-3.5 h-3.5" />
-                  <span>Run AI Pipeline</span>
-                </>
-              )}
-            </ClayButton>
-          </div>
-        </div>
+        {/* Unified Sticky Sub-Header */}
+        <StickyCompanyHeader
+          companyId={companyId}
+          companyName={company.name}
+          industry={company.industry}
+          productOpportunity={company.product_opportunity}
+          opportunityConfidence={company.opportunity_confidence}
+          isEnriching={isEnriching}
+          isClassifying={isClassifying}
+          onEnrich={handleEnrich}
+          onClassify={handleRunAI}
+        />
 
         {/* Main Content Area */}
         <div className="space-y-6 pt-2">

@@ -154,6 +154,23 @@ class RuleBasedOpportunityClassifier(BaseOpportunityClassifier):
         if any(w in industry or w in b_type for w in self.COURIER_INDUSTRIES):
             scores[ProductOpportunity.COURIER] += 0.4
 
+        # Operational signals boost from Module 2 enrichment
+        raw_data = company.raw_data or {}
+        op_signals = raw_data.get("operational_signals") or {}
+        if op_signals:
+            if op_signals.get("tech_gap"):
+                scores[ProductOpportunity.MES] += 0.25 * len(op_signals["tech_gap"])
+                mes_signals.extend([f"Tech gap: {s}" for s in op_signals["tech_gap"]])
+            if op_signals.get("growth"):
+                scores[ProductOpportunity.MES] += 0.15 * len(op_signals["growth"])
+                mes_signals.extend([f"Expansion: {s}" for s in op_signals["growth"]])
+            if op_signals.get("compliance"):
+                scores[ProductOpportunity.DMS] += 0.30 * len(op_signals["compliance"])
+                dms_signals.extend([f"Compliance: {s}" for s in op_signals["compliance"]])
+            if op_signals.get("fleet"):
+                scores[ProductOpportunity.COURIER] += 0.30 * len(op_signals["fleet"])
+                courier_signals.extend([f"Fleet: {s}" for s in op_signals["fleet"]])
+
         sorted_scores = sorted(scores.items(), key=lambda x: x[1], reverse=True)
         top_opp, top_score = sorted_scores[0]
         second_opp, second_score = sorted_scores[1]
@@ -233,6 +250,16 @@ class RuleBasedOpportunityClassifier(BaseOpportunityClassifier):
         ai_bot_boost = any(w in industry or w in b_type for w in self.AI_BOT_INDUSTRIES)
         if len(ai_bot_signals) >= 2 or (ai_bot_signals and ai_bot_boost):
             extended_tags.append("AI_BOT")
+
+        # Operational signal boosts from Module 2 enrichment
+        raw_data = company.raw_data or {}
+        op_signals = raw_data.get("operational_signals") or {}
+        if op_signals.get("growth") and "WMS" not in extended_tags:
+            extended_tags.append("WMS")
+        if op_signals.get("compliance") and "CAL" not in extended_tags:
+            extended_tags.append("CAL")
+        if op_signals.get("fleet") and "TMS" not in extended_tags:
+            extended_tags.append("TMS")
 
         return extended_tags
 

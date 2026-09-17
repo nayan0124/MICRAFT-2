@@ -85,6 +85,7 @@ export default function DiscoveryPage() {
   const [selectedCluster, setSelectedCluster] = useState("all");
   const [selectedProductFocus, setSelectedProductFocus] = useState("ALL");
   const [selectedSizeRange, setSelectedSizeRange] = useState("all");
+  const [freeTextBrief, setFreeTextBrief] = useState("");
   const [isAgentRunning, setIsAgentRunning] = useState(false);
   const [agentProgress, setAgentProgress] = useState(0);
   const [agentStep, setAgentStep] = useState<string>("");
@@ -220,6 +221,7 @@ export default function DiscoveryPage() {
         cluster: selectedCluster,
         product_focus: selectedProductFocus,
         size_range: selectedSizeRange === "all" ? undefined : selectedSizeRange,
+        free_text_brief: freeTextBrief.trim() || undefined,
         limit: 3
       });
 
@@ -260,6 +262,7 @@ export default function DiscoveryPage() {
         cluster: selectedCluster,
         product_focus: selectedProductFocus,
         size_range: selectedSizeRange === "all" ? undefined : selectedSizeRange,
+        free_text_brief: freeTextBrief.trim() || undefined,
         limit: 5
       });
 
@@ -456,6 +459,27 @@ export default function DiscoveryPage() {
                         {schedulerStatus?.is_enabled ? "Pause Schedule" : "Resume Schedule"}
                       </button>
                     </div>
+                  </div>
+
+                  {/* Natural Language ICP Brief Input */}
+                  <div className="space-y-1.5 p-3.5 rounded-xl bg-white dark:bg-[#1a202c] border border-[var(--border-subtle)]">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-[var(--foreground)] flex items-center gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-cyan-500" />
+                        Natural-Language ICP Brief (Optional)
+                      </label>
+                      <span className="text-[10px] text-[var(--foreground-muted)] hidden sm:inline">
+                        Semantic match against industrial registries & verified plants
+                      </span>
+                    </div>
+                    <textarea
+                      value={freeTextBrief}
+                      onChange={(e) => setFreeTextBrief(e.target.value)}
+                      disabled={isAgentRunning}
+                      placeholder="e.g. automotive stamping press shops near Pune with IATF 16949, cold-chain pharma logistics in South India, WHO-GMP formulation units..."
+                      rows={2}
+                      className="w-full text-xs rounded-lg bg-[var(--background)] border border-[var(--border-subtle)] px-3 py-2 text-[var(--foreground)] placeholder:text-[var(--foreground-muted)] focus:outline-none focus:ring-2 focus:ring-cyan-500/30 resize-none transition-colors"
+                    />
                   </div>
 
                   {/* Filter Configuration Grid */}

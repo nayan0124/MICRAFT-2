@@ -7,6 +7,7 @@ import { motion } from "framer-motion";
 import { GlassCard } from "@/components/ui/GlassCard";
 import { OpportunityBadge } from "@/components/ui/OpportunityBadge";
 import { PillButton } from "@/components/ui/PillButton";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { useUnifiedLeads } from "@/hooks/useUnifiedLeads";
 import { useDebounce } from "@/hooks/useDebounce";
 import { useAuth } from "@/lib/AuthContext";
@@ -239,40 +240,33 @@ export default function LeadsPage() {
 
       {/* Company Lead Grid */}
       {isLoading ? (
-        <div className="p-12 text-center text-[var(--foreground-secondary)] flex flex-col items-center gap-3 glass-panel">
+        <GlassCard className="p-12 text-center text-[var(--foreground-secondary)] flex flex-col items-center justify-center gap-3">
           <RefreshCw className="w-6 h-6 text-cyan-500 animate-spin" />
-          <span>Loading discovery leads from AI Intelligence Engine...</span>
-        </div>
+          <span className="text-sm font-semibold">Loading discovery leads from AI Intelligence Engine...</span>
+        </GlassCard>
       ) : filteredLeads.length === 0 ? (
-        <div className="p-12 text-center glass-panel space-y-3">
-          <AlertCircle className="w-8 h-8 text-amber-400 mx-auto" />
-          <h3 className="text-base font-bold text-[var(--foreground)]">No matching B2B lead opportunities found</h3>
-          <p className="text-xs text-[var(--foreground-secondary)] max-w-md mx-auto">
-            {selectedFilter !== "all"
+        <EmptyState
+          title="No matching B2B lead opportunities found"
+          description={
+            selectedFilter !== "all"
               ? `No companies matched the '${selectedFilter.toUpperCase()}' software filter with query '${searchQuery}'.`
-              : `No leads matched search query '${searchQuery}'.`}
-          </p>
-          <div className="pt-2">
-            <button
-              onClick={() => {
-                setSelectedFilter("all");
-                setSearchQuery("");
-                setSelectedStatus("ALL");
-                setSelectedLocation("ALL");
-              }}
-              className="px-4 py-2 rounded-full text-xs font-semibold bg-cyan-500/20 text-cyan-400 border border-cyan-500/40 hover:bg-cyan-500/30 cursor-pointer"
-            >
-              Reset All Filters
-            </button>
-          </div>
-        </div>
+              : `No leads matched search query '${searchQuery}'.`
+          }
+          icon={<AlertCircle className="w-8 h-8 text-amber-500" />}
+          onResetFilters={() => {
+            setSelectedFilter("all");
+            setSearchQuery("");
+            setSelectedStatus("ALL");
+            setSelectedLocation("ALL");
+          }}
+          resetLabel="Reset All Filters"
+        />
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
           {filteredLeads.map((lead: any, idx: number) => (
             <GlassCard
               key={lead.id}
-              glow="cyan"
-              className="p-5 flex flex-col justify-between space-y-4 animate-fade-in-up"
+              className="p-5 flex flex-col justify-between space-y-4 hover:border-cyan-500/40 transition-all group animate-fade-in-up"
               style={{ animationDelay: `${idx * 40}ms` }}
             >
               <div className="space-y-3">
@@ -299,10 +293,10 @@ export default function LeadsPage() {
                     {lead.qualification?.status && (
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase border ${
                         lead.qualification.status === "HOT"
-                          ? "bg-rose-500/15 text-rose-600 dark:text-rose-400 border-rose-500/30"
+                          ? "bg-rose-500/15 text-rose-700 dark:text-rose-400 border-rose-500/30"
                           : lead.qualification.status === "WARM"
-                          ? "bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30"
-                          : "bg-slate-500/15 text-slate-600 dark:text-slate-400 border-slate-500/30"
+                          ? "bg-amber-500/15 text-amber-700 dark:text-amber-400 border-amber-500/30"
+                          : "bg-slate-500/15 text-slate-700 dark:text-slate-400 border-slate-500/30"
                       }`}>
                         {lead.qualification.status}
                       </span>
@@ -332,7 +326,7 @@ export default function LeadsPage() {
                   </div>
                   <span className={`px-2 py-0.5 rounded-md text-[10px] font-medium border ${
                     lead.sales_owner
-                      ? "bg-slate-800/40 text-slate-300 border-slate-700/60 dark:bg-slate-900/60 dark:text-slate-300 dark:border-slate-800"
+                      ? "bg-[var(--surface-elevated)] text-[var(--foreground)] border-[var(--border-subtle)]"
                       : "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30"
                   }`}>
                     {lead.sales_owner ? `👤 ${lead.sales_owner}` : "Unassigned"}
@@ -342,7 +336,7 @@ export default function LeadsPage() {
                 {lead.certifications && lead.certifications.length > 0 && (
                   <div className="flex flex-wrap items-center gap-1 pt-0.5 text-[10px]">
                     {lead.certifications.slice(0, 2).map((cert: string, cIdx: number) => (
-                      <span key={cIdx} className="px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-700 dark:text-teal-400 border border-teal-500/20 font-semibold">
+                      <span key={cIdx} className="px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-800 dark:text-teal-300 border border-teal-500/20 font-semibold">
                         {cert}
                       </span>
                     ))}

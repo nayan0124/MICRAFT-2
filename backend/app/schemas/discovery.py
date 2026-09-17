@@ -11,6 +11,18 @@ class DiscoveryCriteriaSchema(BaseModel):
     size_range: Optional[str] = Field(None, description="Employee size range filter (e.g. 200-500)")
     product_focus: Optional[str] = Field("ALL", description="Target Micraft product: ALL, MES, DMS, COURIER, WMS, TMS")
     limit: int = Field(3, ge=1, le=20, description="Max companies to discover in this run")
+    free_text_brief: Optional[str] = Field(
+        None,
+        max_length=500,
+        description=(
+            "Natural-language ICP brief. Examples: 'automotive stamping plants in Gujarat', "
+            "'cold-chain logistics operators in South India', "
+            "'WHO-GMP pharma companies near Pune'. "
+            "When provided, the discovery agent extracts industry, geography, and product signals "
+            "from this text and uses them as additional filters over the verified knowledge base."
+        )
+    )
+
 
 
 class ClusterInfoSchema(BaseModel):

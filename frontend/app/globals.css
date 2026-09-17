@@ -68,6 +68,16 @@
     --badge-neutral-bg: rgba(148, 163, 184, 0.15);
     --badge-neutral-text: #CBD5E1;
     --badge-neutral-border: rgba(148, 163, 184, 0.35);
+
+    /* Glass system tokens — referenced by tailwind.config & .glass-panel */
+    --glass-base: rgba(16, 22, 34, 0.75);
+    --glass-border: rgba(255, 255, 255, 0.08);
+    --glass-hover: rgba(255, 255, 255, 0.06);
+    --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+
+    /* Sidebar */
+    --sidebar-bg: rgba(5, 7, 13, 0.95);
+    --sidebar-border: rgba(255, 255, 255, 0.07);
   }
 
   /* ── LIGHT MODE (FULL INDEPENDENT PALETTE) ─────────────────── */
@@ -128,6 +138,16 @@
     --badge-neutral-bg: #F1F5F9;
     --badge-neutral-text: #334155;
     --badge-neutral-border: #CBD5E1;
+
+    /* Glass system tokens — light mode equivalents */
+    --glass-base: rgba(255, 255, 255, 0.85);
+    --glass-border: #E2E8F0;
+    --glass-hover: rgba(0, 0, 0, 0.03);
+    --glass-shadow: 0 1px 3px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+
+    /* Sidebar */
+    --sidebar-bg: rgba(248, 250, 252, 0.97);
+    --sidebar-border: #E2E8F0;
   }
 
   html {
