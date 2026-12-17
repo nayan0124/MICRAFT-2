@@ -83,29 +83,23 @@ test.describe("Micraft Lead Intelligence Platform — E2E Smoke Suite", () => {
     await page.goto("/reports");
     await page.waitForLoadState("networkidle");
 
-    // 3. Confirm 21 of 21 fields selected initially
-    await expect(page.getByText(/INCLUDED 21 OF 21 FIELD HEADERS/i)).toBeVisible();
-
-    // 4. Click annual_revenue to deselect it
+    // Verify selection changes and the protected company_name field.
+    const selectedCount = (count: number) => page.getByText(`${count} of 21 fields selected`, { exact: true });
     const revenueBtn = page.getByRole("button", { name: /annual_revenue/i });
-    await expect(revenueBtn).toBeVisible();
-    await revenueBtn.click();
-
-    // 5. Confirm count decrements to 20
-    await expect(page.getByText(/INCLUDED 20 OF 21 FIELD HEADERS/i)).toBeVisible();
-
-    // 6. Click company_name (required field) — verify count remains 20 (cannot be deselected)
     const companyNameBtn = page.getByRole("button", { name: /company_name/i });
-    await expect(companyNameBtn).toBeVisible();
-    await companyNameBtn.click({ force: true });
-    await expect(page.getByText(/INCLUDED 20 OF 21 FIELD HEADERS/i)).toBeVisible();
 
-    // 7. Click Select All to restore to 21
-    const selectAllBtn = page.getByRole("button", { name: /Select All/i });
-    if (await selectAllBtn.isVisible()) {
-      await selectAllBtn.click();
-      await expect(page.getByText(/INCLUDED 21 OF 21 FIELD HEADERS/i)).toBeVisible();
-    }
+    await expect(selectedCount(21)).toBeVisible();
+    await expect(revenueBtn).toHaveAttribute("aria-pressed", "true");
+    await revenueBtn.click();
+    await expect(revenueBtn).toHaveAttribute("aria-pressed", "false");
+    await expect(selectedCount(20)).toBeVisible();
+
+    await expect(companyNameBtn).toBeDisabled();
+    await expect(companyNameBtn).toHaveAttribute("aria-pressed", "true");
+
+    await page.getByRole("button", { name: "Select All", exact: true }).click();
+    await expect(selectedCount(21)).toBeVisible();
+    await expect(revenueBtn).toHaveAttribute("aria-pressed", "true");
   });
 
   test("Journey 5: Analytics dashboard charts, KPI sparklines, funnel & PDF export controls", async ({ page }) => {
