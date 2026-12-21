@@ -1,7 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useState, useEffect } from "react";
-import { api } from "@/lib/api";
+import { api, clearToken } from "@/lib/api";
 
 export interface User {
   id: number;
@@ -60,9 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logout = () => {
     setToken(null);
     setUser(null);
-    localStorage.removeItem("micraft_token");
-    localStorage.removeItem("micraft_access_token");
-    localStorage.removeItem("micraft_user");
+    clearToken();
   };
 
   const isAdmin = ["Admin", "admin", "ADMIN"].includes(user?.role ?? "");

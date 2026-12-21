@@ -92,6 +92,7 @@ async function handleResponse<T>(res: Response, url: string): Promise<T> {
   if (res.status === 401 && !url.includes("/auth/login")) {
     // Token expired or invalid — clear it so AuthContext redirects to login
     clearToken();
+    if(typeof window!=="undefined")window.dispatchEvent(new Event("micraft:expired"));
     throw new Error("Session expired. Please log in again.");
   }
   if (!res.ok) {
