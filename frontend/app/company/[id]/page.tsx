@@ -270,7 +270,7 @@ export default function CompanyDetailPage() {
       <ProtectedRoute>
         <div className="text-center py-12 space-y-4">
           <Building2 className="w-12 h-12 text-cyan-500 dark:text-cyan-400 mx-auto mb-3" />
-          <h2 className="text-xl font-bold text-[var(--foreground)]">Company Record Not Found</h2>
+          <h1 className="text-xl font-bold text-[var(--foreground)]">Company record not found</h1>
           <ClayButton variant="primary" className="mt-4" onClick={() => router.push("/leads")}>
             Return to Leads Database
           </ClayButton>
