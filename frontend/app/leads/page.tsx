@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
+import {useSearchParams} from "next/navigation";
 import { Search, Building2, MapPin, ArrowRight, SlidersHorizontal, RefreshCw, AlertCircle } from "lucide-react";
 import { motion } from "framer-motion";
 import { GlassCard } from "@/components/ui/GlassCard";
@@ -17,7 +18,9 @@ export default function LeadsPage() {
   const { user, isAdmin, isSalesOwner } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedFilter, setSelectedFilter] = useState("all");
-  const [selectedStatus, setSelectedStatus] = useState("ALL");
+  const params=useSearchParams();
+  const [selectedStatus, setSelectedStatus] = useState(params.get("priority")==="HOT"?"HOT":"ALL");
+  const [verified,setVerified] = useState(params.get("verified")==="true");
   const [selectedLocation, setSelectedLocation] = useState("ALL");
   const [ownerScope, setOwnerScope] = useState<string>("my"); // "my", "unassigned", "all"
 
@@ -31,6 +34,7 @@ export default function LeadsPage() {
     status: selectedStatus !== "ALL" ? selectedStatus : undefined,
     location: selectedLocation !== "ALL" ? selectedLocation : undefined,
     owner_scope: effectiveScope !== "all" ? effectiveScope : undefined,
+    has_verified_contact: verified || undefined,
     limit: 24,
   });
 
@@ -39,6 +43,7 @@ export default function LeadsPage() {
 
   return (
     <div className="space-y-6 font-sans">
+      {verified&&<button className="mc-secondary" onClick={()=>setVerified(false)}>Verified contacts only · Clear filter</button>}
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 animate-fade-in-up">
         <div>
@@ -257,6 +262,7 @@ export default function LeadsPage() {
             setSelectedFilter("all");
             setSearchQuery("");
             setSelectedStatus("ALL");
+            setVerified(false);
             setSelectedLocation("ALL");
           }}
           resetLabel="Reset All Filters"
@@ -302,7 +308,7 @@ export default function LeadsPage() {
                       </span>
                     )}
                     <span className="px-2.5 py-1 rounded-full text-xs font-mono font-extrabold bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30">
-                      {lead.score?.overall_score ?? (lead.lead_score_cached || 75)} Fit
+                      {lead.score?.overall_score ?? lead.lead_score_cached ?? "—"} Fit
                     </span>
                   </div>
                 </div>
