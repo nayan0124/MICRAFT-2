@@ -352,7 +352,7 @@ export interface DashboardGreeting {
 
 export interface DashboardStatTileItem {
   value: number;
-  change_pct: number;
+  change_pct: number | null;
   sparkline: number[];
   link: string;
 }
